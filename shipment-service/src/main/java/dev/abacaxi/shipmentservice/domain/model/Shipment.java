@@ -1,11 +1,11 @@
 package dev.abacaxi.shipmentservice.domain.model;
 
-import dev.abacaxi.shipmentservice.domain.exception.InvalidShipmentTransitionException;
-
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+
+import dev.abacaxi.shipmentservice.domain.exception.InvalidShipmentTransitionException;
 
 public class Shipment {
 
@@ -118,6 +118,47 @@ public class Shipment {
                         acceptedAt
                 )
         );
+
+        return shipment;
+    }
+
+    public static Shipment reconstitute(
+            UUID id,
+            String trackingNumber,
+            UUID carrierId,
+            String carrierReference,
+            PackageDetails packageDetails,
+            ShipmentAddress sender,
+            ShipmentAddress recipient,
+            String originCountryCode,
+            String destinationCountryCode,
+            Instant acceptedAt,
+            Instant estimatedDeliveryAt,
+            ShipmentStatus status,
+            Instant deliveredAt,
+            List<TrackingEvent> trackingEvents
+    ) {
+        if (id == null || status == null || trackingEvents == null) {
+            throw new IllegalArgumentException("Shipment identity, status and tracking history are required");
+        }
+
+        Shipment shipment = new Shipment(
+                id,
+                trackingNumber,
+                carrierId,
+                carrierReference,
+                packageDetails,
+                sender,
+                recipient,
+                originCountryCode,
+                destinationCountryCode,
+                acceptedAt,
+                estimatedDeliveryAt
+        );
+
+        shipment.status = status;
+        shipment.deliveredAt = deliveredAt;
+        shipment.trackingEvents.addAll(trackingEvents);
 
         return shipment;
     }
