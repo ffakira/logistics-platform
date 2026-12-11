@@ -86,7 +86,7 @@ public class ShipmentEntity {
     @OrderBy("occurredAt ASC, recordedAt ASC")
     private List<TrackingEventEntity> trackingEvents = new ArrayList<>();
 
-    protected ShipmentEntity() {
+    public ShipmentEntity() {
     }
 
     public void addAddress(ShipmentAddressEntity address) {

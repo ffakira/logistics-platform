@@ -52,7 +52,7 @@ public class TrackingEventEntity {
     @Column(name = "recorded_at", nullable = false)
     private Instant recordedAt;
 
-    protected TrackingEventEntity() {
+    public TrackingEventEntity() {
     }
 
     public UUID getId() {

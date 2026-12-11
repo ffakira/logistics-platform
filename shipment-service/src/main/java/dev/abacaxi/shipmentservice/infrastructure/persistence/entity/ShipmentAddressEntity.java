@@ -52,7 +52,7 @@ public class ShipmentAddressEntity {
     @Column(name = "country_code", nullable = false, length = 2)
     private String countryCode;
 
-    protected ShipmentAddressEntity() {
+    public ShipmentAddressEntity() {
     }
 
     public UUID getId() {
