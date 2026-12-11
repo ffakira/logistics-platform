@@ -1,0 +1,24 @@
+package dev.abacaxi.customservices.infrastructure.siscomex.adapter;
+
+import org.springframework.stereotype.Component;
+
+import dev.abacaxi.customservices.application.port.out.SiscomexDuimpPort;
+import dev.abacaxi.customservices.infrastructure.siscomex.client.SiscomexDuimpClient;
+
+@Component
+public class SiscomexDuimpAdapter implements SiscomexDuimpPort {
+
+    private final SiscomexDuimpClient client;
+
+    public SiscomexDuimpAdapter(SiscomexDuimpClient client) {
+        this.client = client;
+    }
+
+    @Override
+    public String findRegisteredDuimp(
+            String declarationNumber,
+            String version
+    ) {
+        return client.findRegisteredDuimp(declarationNumber, version);
+    }
+}

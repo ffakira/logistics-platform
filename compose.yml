@@ -132,10 +132,17 @@ services:
       args:
         SERVICE: custom-services
     container_name: custom-services
+    env_file:
+      - ./custom-services/.env
     environment:
       SPRING_CONFIG_IMPORT: optional:configserver:http://config-server:8888
       EUREKA_URL: http://discovery-server:8761/eureka/
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      DATABASE_URL: jdbc:postgresql://postgres:5432/logistics
+      DATABASE_USERNAME: logistics
+      DATABASE_PASSWORD: logistics
+      SISCOMEX_BASE_URL: https://val.portalunico.siscomex.gov.br
+      SISCOMEX_ROLE_TYPE: IMPEXP
     ports:
       - "8082:8082"
     depends_on:
@@ -144,6 +151,8 @@ services:
       config-server:
         condition: service_healthy
       kafka:
+        condition: service_healthy
+      postgres:
         condition: service_healthy
 
 volumes:

@@ -48,6 +48,24 @@ public class CustomsDeclaration {
         );
     }
 
+    public static CustomsDeclaration reconstitute(
+            UUID id,
+            DeclarationType type,
+            String declarationNumber,
+            DeclarationStatus status,
+            Instant createdAt,
+            Instant updatedAt
+    ) {
+        return new CustomsDeclaration(
+                id,
+                type,
+                declarationNumber,
+                status,
+                createdAt,
+                updatedAt
+        );
+    }
+
     public void updateStatus(DeclarationStatus newStatus) {
         Objects.requireNonNull(newStatus, "New declaration status is required");
 
