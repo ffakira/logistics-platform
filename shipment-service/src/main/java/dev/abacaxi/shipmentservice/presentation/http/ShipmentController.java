@@ -1,0 +1,93 @@
+package dev.abacaxi.shipmentservice.presentation.http;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+
+import dev.abacaxi.shipmentservice.application.port.ShipmentRepository;
+import dev.abacaxi.shipmentservice.application.service.RegisterShipmentCommand;
+import dev.abacaxi.shipmentservice.application.service.RegisterShipmentService;
+import dev.abacaxi.shipmentservice.domain.model.Shipment;
+import dev.abacaxi.shipmentservice.presentation.http.dto.RegisterShipmentRequest;
+import dev.abacaxi.shipmentservice.presentation.http.dto.ShipmentResponse;
+import jakarta.validation.Valid;
+
+@RestController
+@RequestMapping("/api/shipments")
+public class ShipmentController {
+
+    private final RegisterShipmentService registerShipmentService;
+    private final ShipmentRepository shipmentRepository;
+
+    public ShipmentController(
+            RegisterShipmentService registerShipmentService,
+            ShipmentRepository shipmentRepository
+    ) {
+        this.registerShipmentService = registerShipmentService;
+        this.shipmentRepository = shipmentRepository;
+    }
+
+    @PostMapping
+    public ResponseEntity<ShipmentResponse> register(
+            @Valid @RequestBody RegisterShipmentRequest request
+    ) {
+        Shipment shipment = registerShipmentService.execute(toCommand(request));
+
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(ShipmentResponse.from(shipment));
+    }
+
+    @GetMapping("/{trackingNumber}")
+    public ShipmentResponse findByTrackingNumber(
+            @PathVariable String trackingNumber
+    ) {
+        return shipmentRepository.findByTrackingNumber(trackingNumber)
+                .map(ShipmentResponse::from)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Shipment not found"
+                ));
+    }
+
+    private RegisterShipmentCommand toCommand(RegisterShipmentRequest request) {
+        return new RegisterShipmentCommand(
+                request.trackingNumber(),
+                request.carrierId(),
+                request.carrierReference(),
+                new RegisterShipmentCommand.Package(
+                        request.packageDetails().description(),
+                        request.packageDetails().weightKg(),
+                        request.packageDetails().lengthCm(),
+                        request.packageDetails().widthCm(),
+                        request.packageDetails().heightCm()
+                ),
+                toAddress(request.sender()),
+                toAddress(request.recipient()),
+                request.originCountryCode(),
+                request.destinationCountryCode(),
+                request.estimatedDeliveryAt()
+        );
+    }
+
+    private RegisterShipmentCommand.Address toAddress(
+            RegisterShipmentRequest.AddressRequest address
+    ) {
+        return new RegisterShipmentCommand.Address(
+                address.fullName(),
+                address.phoneNumber(),
+                address.addressLine1(),
+                address.addressLine2(),
+                address.city(),
+                address.region(),
+                address.postalCode(),
+                address.countryCode()
+        );
+    }
+}

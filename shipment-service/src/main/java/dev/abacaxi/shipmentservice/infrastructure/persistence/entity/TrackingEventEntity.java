@@ -36,7 +36,7 @@ public class TrackingEventEntity {
     @Column(length = 200)
     private String location;
 
-    @Column(name = "country_code", length = 2)
+    @Column(name = "country_code", columnDefinition = "CHAR(2)")
     private String countryCode;
 
     @Enumerated(EnumType.STRING)

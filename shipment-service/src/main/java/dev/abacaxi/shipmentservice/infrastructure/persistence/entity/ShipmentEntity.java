@@ -1,5 +1,10 @@
 package dev.abacaxi.shipmentservice.infrastructure.persistence.entity;
 
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
 import dev.abacaxi.shipmentservice.domain.model.ShipmentStatus;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -11,11 +16,6 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
-
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
 
 @Entity
 @Table(name = "shipments")
@@ -52,10 +52,10 @@ public class ShipmentEntity {
     @Column(name = "height_cm", nullable = false, precision = 10, scale = 2)
     private java.math.BigDecimal heightCm;
 
-    @Column(name = "origin_country_code", nullable = false, length = 2)
+    @Column(name = "origin_country_code", nullable = false, columnDefinition = "CHAR(2)")
     private String originCountryCode;
 
-    @Column(name = "destination_country_code", nullable = false, length = 2)
+    @Column(name = "destination_country_code", nullable = false, columnDefinition = "CHAR(2)")
     private String destinationCountryCode;
 
     @Column(name = "accepted_at", nullable = false)

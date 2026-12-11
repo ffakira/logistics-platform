@@ -117,6 +117,8 @@ services:
       DATABASE_URL: jdbc:postgresql://postgres:5432/logistics
       DATABASE_USERNAME: logistics
       DATABASE_PASSWORD: logistics
+    ports:
+      - "8081:8081"
     depends_on:
       discovery-server:
         condition: service_healthy

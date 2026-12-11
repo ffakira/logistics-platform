@@ -23,9 +23,7 @@ public class ShipmentPersistenceMapper {
 
     public ShipmentEntity toEntity(Shipment shipment) {
         ShipmentEntity entity = new ShipmentEntity();
-
         updateEntity(shipment, entity);
-
         return entity;
     }
 
