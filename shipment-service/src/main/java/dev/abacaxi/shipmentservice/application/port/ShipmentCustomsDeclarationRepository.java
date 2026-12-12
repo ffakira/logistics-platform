@@ -15,4 +15,6 @@ public interface ShipmentCustomsDeclarationRepository {
     );
 
     List<ShipmentCustomsDeclaration> findByShipmentId(UUID shipmentId);
+
+    List<ShipmentCustomsDeclaration> findByDeclarationId(UUID declarationId);
 }

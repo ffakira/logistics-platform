@@ -12,4 +12,7 @@ public interface SpringDataShipmentCustomsDeclarationRepository
 
     List<ShipmentCustomsDeclarationEntity>
             findAllByShipmentIdOrderByCreatedAtAscIdAsc(UUID shipmentId);
+
+    List<ShipmentCustomsDeclarationEntity>
+            findAllByDeclarationIdOrderByCreatedAtAscIdAsc(UUID declarationId);
 }

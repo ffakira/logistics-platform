@@ -206,6 +206,48 @@ public class Shipment {
         );
     }
 
+    public boolean recordCustomsDeclarationStatusChange(
+            String description,
+            String externalEventId,
+            Instant occurredAt
+    ) {
+        if (description == null || description.isBlank()) {
+            throw new IllegalArgumentException("Description is required");
+        }
+
+        if (externalEventId == null || externalEventId.isBlank()) {
+            throw new IllegalArgumentException("External event ID is required");
+        }
+
+        if (occurredAt == null) {
+            throw new IllegalArgumentException("Event timestamp is required");
+        }
+
+        boolean alreadyRecorded = trackingEvents.stream()
+                .anyMatch(event ->
+                        event.source() == TrackingEventSource.CUSTOMS
+                                && externalEventId.equals(event.externalEventId())
+                );
+
+        if (alreadyRecorded) {
+            return false;
+        }
+
+        trackingEvents.add(new TrackingEvent(
+                UUID.randomUUID(),
+                ShipmentStatus.CUSTOMS_CLEARANCE,
+                description,
+                null,
+                null,
+                TrackingEventSource.CUSTOMS,
+                externalEventId,
+                occurredAt,
+                Instant.now()
+        ));
+
+        return true;
+    }
+
     private boolean isValidTransition(ShipmentStatus newStatus) {
         return switch (status) {
             case ACCEPTED ->

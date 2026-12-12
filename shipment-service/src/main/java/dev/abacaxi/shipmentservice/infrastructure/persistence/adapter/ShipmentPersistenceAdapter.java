@@ -1,6 +1,7 @@
 package dev.abacaxi.shipmentservice.infrastructure.persistence.adapter;
 
 import java.util.Optional;
+import java.util.UUID;
 
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,5 +46,12 @@ public class ShipmentPersistenceAdapter implements ShipmentRepository {
     public Optional<Shipment> findByTrackingNumber(String trackingNumber) {
         return repository.findByTrackingNumber(trackingNumber)
                 .map(mapper::toDomain);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<Shipment> findById(UUID id) {
+        return repository.findById(id)
+            .map(mapper::toDomain);
     }
 }

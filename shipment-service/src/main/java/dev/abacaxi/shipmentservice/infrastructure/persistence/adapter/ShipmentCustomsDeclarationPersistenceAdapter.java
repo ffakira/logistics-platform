@@ -73,6 +73,16 @@ public class ShipmentCustomsDeclarationPersistenceAdapter
                 .toList();
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public List<ShipmentCustomsDeclaration> findByDeclarationId(UUID declarationId) {
+        return repository
+                .findAllByDeclarationIdOrderByCreatedAtAscIdAsc(declarationId)
+                .stream()
+                .map(mapper::toDomain)
+                .toList();
+    }
+
     private boolean isDuplicateAssociation(Throwable exception) {
         Throwable current = exception;
 
