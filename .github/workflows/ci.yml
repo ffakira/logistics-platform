@@ -61,7 +61,7 @@ jobs:
       - name: Run Maven tests
         working-directory: ${{ matrix.project }}
         env:
-          DATABASE_URL: jdbc:postgresql://localhost:5432/logistics
-          DATABASE_USERNAME: logistics
-          DATABASE_PASSWORD: logistics
+          SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/logistics
+          SPRING_DATASOURCE_USERNAME: logistics
+          SPRING_DATASOURCE_PASSWORD: logistics
         run: ./mvnw -B -ntp test
