@@ -1,29 +1,37 @@
 package dev.abacaxi.customservices.presentation.http.controller;
 
-import dev.abacaxi.customservices.application.port.in.RegisterCustomsDeclarationUseCase;
-import dev.abacaxi.customservices.domain.model.CustomsDeclaration;
-import dev.abacaxi.customservices.presentation.http.dto.request.RegisterCustomsDeclarationRequest;
-import dev.abacaxi.customservices.presentation.http.dto.response.CustomsDeclarationResponse;
-
-import jakarta.validation.Valid;
+import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+
+import dev.abacaxi.customservices.application.port.in.RegisterCustomsDeclarationUseCase;
+import dev.abacaxi.customservices.application.port.out.CustomsDeclarationRepository;
+import dev.abacaxi.customservices.domain.model.CustomsDeclaration;
+import dev.abacaxi.customservices.presentation.http.dto.request.RegisterCustomsDeclarationRequest;
+import dev.abacaxi.customservices.presentation.http.dto.response.CustomsDeclarationResponse;
+import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/customs-declarations")
 public class CustomsDeclarationController {
 
     private final RegisterCustomsDeclarationUseCase registerCustomsDeclaration;
+    private final CustomsDeclarationRepository customsDeclarationRepository;
 
     public CustomsDeclarationController(
-            RegisterCustomsDeclarationUseCase registerCustomsDeclaration
+            RegisterCustomsDeclarationUseCase registerCustomsDeclaration,
+            CustomsDeclarationRepository customsDeclarationRepository
     ) {
         this.registerCustomsDeclaration = registerCustomsDeclaration;
+        this.customsDeclarationRepository = customsDeclarationRepository;
     }
 
     @PostMapping
@@ -40,4 +48,15 @@ public class CustomsDeclarationController {
                 .body(CustomsDeclarationResponse.from(declaration));
     }
 
+    @GetMapping("/{id}")
+    public CustomsDeclarationResponse findById(
+            @PathVariable UUID id
+    ) {
+        return customsDeclarationRepository.findById(id)
+                .map(CustomsDeclarationResponse::from)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Customs declaration not found"
+                ));
+    }
 }

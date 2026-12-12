@@ -1,10 +1,16 @@
 package dev.abacaxi.shipmentservice.presentation.http.dto;
 
+import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
+import dev.abacaxi.shipmentservice.domain.model.PackageDetails;
 import dev.abacaxi.shipmentservice.domain.model.Shipment;
+import dev.abacaxi.shipmentservice.domain.model.ShipmentAddress;
 import dev.abacaxi.shipmentservice.domain.model.ShipmentStatus;
+import dev.abacaxi.shipmentservice.domain.model.TrackingEvent;
+import dev.abacaxi.shipmentservice.domain.model.TrackingEventSource;
 
 public record ShipmentResponse(
         UUID id,
@@ -16,8 +22,13 @@ public record ShipmentResponse(
         String destinationCountryCode,
         Instant acceptedAt,
         Instant estimatedDeliveryAt,
-        Instant deliveredAt
+        Instant deliveredAt,
+        PackageDetailsResponse packageDetails,
+        AddressResponse sender,
+        AddressResponse recipient,
+        List<TrackingEventResponse> trackingEvents
 ) {
+
     public static ShipmentResponse from(Shipment shipment) {
         return new ShipmentResponse(
                 shipment.getId(),
@@ -29,7 +40,80 @@ public record ShipmentResponse(
                 shipment.getDestinationCountryCode(),
                 shipment.getAcceptedAt(),
                 shipment.getEstimatedDeliveryAt(),
-                shipment.getDeliveredAt()
+                shipment.getDeliveredAt(),
+                PackageDetailsResponse.from(shipment.getPackageDetails()),
+                AddressResponse.from(shipment.getSender()),
+                AddressResponse.from(shipment.getRecipient()),
+                shipment.getTrackingEvents()
+                        .stream()
+                        .map(TrackingEventResponse::from)
+                        .toList()
         );
+    }
+
+    public record PackageDetailsResponse(
+            String description,
+            BigDecimal weightKg,
+            BigDecimal lengthCm,
+            BigDecimal widthCm,
+            BigDecimal heightCm
+    ) {
+        public static PackageDetailsResponse from(PackageDetails details) {
+            return new PackageDetailsResponse(
+                    details.description(),
+                    details.weightKg(),
+                    details.lengthCm(),
+                    details.widthCm(),
+                    details.heightCm()
+            );
+        }
+    }
+
+    public record AddressResponse(
+            String fullName,
+            String phoneNumber,
+            String addressLine1,
+            String addressLine2,
+            String city,
+            String region,
+            String postalCode,
+            String countryCode
+    ) {
+        public static AddressResponse from(ShipmentAddress address) {
+            return new AddressResponse(
+                    address.fullName(),
+                    address.phoneNumber(),
+                    address.addressLine1(),
+                    address.addressLine2(),
+                    address.city(),
+                    address.region(),
+                    address.postalCode(),
+                    address.countryCode()
+            );
+        }
+    }
+
+    public record TrackingEventResponse(
+            UUID id,
+            ShipmentStatus eventType,
+            String description,
+            String location,
+            String countryCode,
+            TrackingEventSource source,
+            Instant occurredAt,
+            Instant recordedAt
+    ) {
+        public static TrackingEventResponse from(TrackingEvent event) {
+            return new TrackingEventResponse(
+                    event.id(),
+                    event.eventType(),
+                    event.description(),
+                    event.location(),
+                    event.countryCode(),
+                    event.source(),
+                    event.occurredAt(),
+                    event.recordedAt()
+            );
+        }
     }
 }

@@ -1,0 +1,57 @@
+package dev.abacaxi.shipmentservice.infrastructure.http;
+
+import java.util.UUID;
+
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+
+import dev.abacaxi.shipmentservice.application.port.CustomsDeclarationLookup;
+import dev.abacaxi.shipmentservice.application.service.CustomsDeclarationNotFoundException;
+import dev.abacaxi.shipmentservice.application.service.CustomsServiceUnavailableException;
+
+@Component
+public class CustomServicesHttpClient implements CustomsDeclarationLookup {
+
+    private final RestClient restClient;
+
+    public CustomServicesHttpClient(RestClient customServicesRestClient) {
+        this.restClient = customServicesRestClient;
+    }
+
+    @Override
+    public CustomsDeclarationReference findById(UUID declarationId) {
+        try {
+            CustomsDeclarationResponse response = restClient.get()
+                    .uri("/api/customs-declarations/{id}", declarationId)
+                    .retrieve()
+                    .body(CustomsDeclarationResponse.class);
+
+            if (response == null) {
+                throw new CustomsServiceUnavailableException(
+                        new IllegalStateException("Customs service returned an empty response")
+                );
+            }
+
+            return new CustomsDeclarationReference(
+                    response.id(),
+                    response.type(),
+                    response.declarationNumber()
+            );
+
+        } catch (HttpClientErrorException.NotFound exception) {
+            throw new CustomsDeclarationNotFoundException(declarationId);
+
+        } catch (RestClientException exception) {
+            throw new CustomsServiceUnavailableException(exception);
+        }
+    }
+
+    private record CustomsDeclarationResponse(
+            UUID id,
+            String type,
+            String declarationNumber
+    ) {
+    }
+}

@@ -7,7 +7,11 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import dev.abacaxi.shipmentservice.application.service.CustomsDeclarationNotFoundException;
+import dev.abacaxi.shipmentservice.application.service.CustomsServiceUnavailableException;
 import dev.abacaxi.shipmentservice.application.service.ShipmentAlreadyExistsException;
+import dev.abacaxi.shipmentservice.application.service.ShipmentCustomsDeclarationAlreadyAssociatedException;
+import dev.abacaxi.shipmentservice.application.service.ShipmentNotFoundException;
 
 @RestControllerAdvice
 public class ShipmentExceptionHandler {
@@ -16,8 +20,39 @@ public class ShipmentExceptionHandler {
     public ResponseEntity<Map<String, String>> handleDuplicateShipment(
             ShipmentAlreadyExistsException exception
     ) {
+        return response(HttpStatus.CONFLICT, exception.getMessage());
+    }
+
+    @ExceptionHandler({
+            ShipmentNotFoundException.class,
+            CustomsDeclarationNotFoundException.class
+    })
+    public ResponseEntity<Map<String, String>> handleNotFound(
+            RuntimeException exception
+    ) {
+        return response(HttpStatus.NOT_FOUND, exception.getMessage());
+    }
+
+    @ExceptionHandler(ShipmentCustomsDeclarationAlreadyAssociatedException.class)
+    public ResponseEntity<Map<String, String>> handleDuplicateAssociation(
+            ShipmentCustomsDeclarationAlreadyAssociatedException exception
+    ) {
+        return response(HttpStatus.CONFLICT, exception.getMessage());
+    }
+
+    @ExceptionHandler(CustomsServiceUnavailableException.class)
+    public ResponseEntity<Map<String, String>> handleCustomsServiceUnavailable(
+            CustomsServiceUnavailableException exception
+    ) {
+        return response(HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage());
+    }
+
+    private ResponseEntity<Map<String, String>> response(
+            HttpStatus status,
+            String message
+    ) {
         return ResponseEntity
-                .status(HttpStatus.CONFLICT)
-                .body(Map.of("message", exception.getMessage()));
+                .status(status)
+                .body(Map.of("message", message));
     }
 }

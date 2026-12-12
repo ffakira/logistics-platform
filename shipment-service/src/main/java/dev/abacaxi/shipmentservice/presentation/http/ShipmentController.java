@@ -11,10 +11,14 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import dev.abacaxi.shipmentservice.application.port.ShipmentRepository;
+import dev.abacaxi.shipmentservice.application.service.AssociateCustomsDeclarationService;
 import dev.abacaxi.shipmentservice.application.service.RegisterShipmentCommand;
 import dev.abacaxi.shipmentservice.application.service.RegisterShipmentService;
 import dev.abacaxi.shipmentservice.domain.model.Shipment;
+import dev.abacaxi.shipmentservice.domain.model.ShipmentCustomsDeclaration;
+import dev.abacaxi.shipmentservice.presentation.http.dto.AssociateCustomsDeclarationRequest;
 import dev.abacaxi.shipmentservice.presentation.http.dto.RegisterShipmentRequest;
+import dev.abacaxi.shipmentservice.presentation.http.dto.ShipmentCustomsDeclarationResponse;
 import dev.abacaxi.shipmentservice.presentation.http.dto.ShipmentResponse;
 import jakarta.validation.Valid;
 
@@ -24,13 +28,16 @@ public class ShipmentController {
 
     private final RegisterShipmentService registerShipmentService;
     private final ShipmentRepository shipmentRepository;
+    private final AssociateCustomsDeclarationService associateCustomsDeclarationService;
 
     public ShipmentController(
             RegisterShipmentService registerShipmentService,
-            ShipmentRepository shipmentRepository
+            ShipmentRepository shipmentRepository,
+            AssociateCustomsDeclarationService associateCustomsDeclarationService
     ) {
         this.registerShipmentService = registerShipmentService;
         this.shipmentRepository = shipmentRepository;
+        this.associateCustomsDeclarationService = associateCustomsDeclarationService;
     }
 
     @PostMapping
@@ -54,6 +61,22 @@ public class ShipmentController {
                         HttpStatus.NOT_FOUND,
                         "Shipment not found"
                 ));
+    }
+
+    @PostMapping("/{trackingNumber}/customs-declarations")
+    public ResponseEntity<ShipmentCustomsDeclarationResponse> associateCustomsDeclaration(
+            @PathVariable String trackingNumber,
+            @Valid @RequestBody AssociateCustomsDeclarationRequest request
+    ) {
+        ShipmentCustomsDeclaration association =
+                associateCustomsDeclarationService.execute(
+                        trackingNumber,
+                        request.declarationId()
+                );
+
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(ShipmentCustomsDeclarationResponse.from(association));
     }
 
     private RegisterShipmentCommand toCommand(RegisterShipmentRequest request) {
