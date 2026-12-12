@@ -1,5 +1,6 @@
 package dev.abacaxi.shipmentservice.application.port;
 
+import java.util.List;
 import java.util.UUID;
 
 import dev.abacaxi.shipmentservice.domain.model.ShipmentCustomsDeclaration;
@@ -12,4 +13,6 @@ public interface ShipmentCustomsDeclarationRepository {
             String declarationType,
             String declarationNumber
     );
+
+    List<ShipmentCustomsDeclaration> findByShipmentId(UUID shipmentId);
 }

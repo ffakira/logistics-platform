@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import dev.abacaxi.shipmentservice.application.port.ShipmentCustomsDeclarationRepository;
 import dev.abacaxi.shipmentservice.application.port.ShipmentRepository;
 import dev.abacaxi.shipmentservice.application.service.AssociateCustomsDeclarationService;
 import dev.abacaxi.shipmentservice.application.service.RegisterShipmentCommand;
@@ -29,15 +30,18 @@ public class ShipmentController {
     private final RegisterShipmentService registerShipmentService;
     private final ShipmentRepository shipmentRepository;
     private final AssociateCustomsDeclarationService associateCustomsDeclarationService;
+    private final ShipmentCustomsDeclarationRepository customsDeclarationRepository;
 
     public ShipmentController(
             RegisterShipmentService registerShipmentService,
             ShipmentRepository shipmentRepository,
-            AssociateCustomsDeclarationService associateCustomsDeclarationService
+            AssociateCustomsDeclarationService associateCustomsDeclarationService,
+            ShipmentCustomsDeclarationRepository customsDeclarationRepository
     ) {
         this.registerShipmentService = registerShipmentService;
         this.shipmentRepository = shipmentRepository;
         this.associateCustomsDeclarationService = associateCustomsDeclarationService;
+        this.customsDeclarationRepository = customsDeclarationRepository;
     }
 
     @PostMapping
@@ -55,12 +59,16 @@ public class ShipmentController {
     public ShipmentResponse findByTrackingNumber(
             @PathVariable String trackingNumber
     ) {
-        return shipmentRepository.findByTrackingNumber(trackingNumber)
-                .map(ShipmentResponse::from)
+        Shipment shipment = shipmentRepository.findByTrackingNumber(trackingNumber)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "Shipment not found"
                 ));
+
+        var customsDeclarations = customsDeclarationRepository
+                .findByShipmentId(shipment.getId());
+
+        return ShipmentResponse.from(shipment, customsDeclarations);
     }
 
     @PostMapping("/{trackingNumber}/customs-declarations")

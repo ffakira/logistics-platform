@@ -1,72 +1,89 @@
 package dev.abacaxi.shipmentservice.infrastructure.persistence.adapter;
 
+import java.util.List;
 import java.util.UUID;
 
-import org.springframework.dao.DuplicateKeyException;
-import org.springframework.jdbc.core.JdbcTemplate;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import dev.abacaxi.shipmentservice.application.port.ShipmentCustomsDeclarationRepository;
 import dev.abacaxi.shipmentservice.application.service.ShipmentCustomsDeclarationAlreadyAssociatedException;
 import dev.abacaxi.shipmentservice.domain.model.ShipmentCustomsDeclaration;
+import dev.abacaxi.shipmentservice.infrastructure.persistence.entity.ShipmentCustomsDeclarationEntity;
+import dev.abacaxi.shipmentservice.infrastructure.persistence.entity.repository.SpringDataShipmentCustomsDeclarationRepository;
+import dev.abacaxi.shipmentservice.infrastructure.persistence.mapper.ShipmentCustomsDeclarationPersistenceMapper;
 
 @Repository
 public class ShipmentCustomsDeclarationPersistenceAdapter
         implements ShipmentCustomsDeclarationRepository {
 
-    private static final String INSERT_SQL = """
-            INSERT INTO shipment_customs_declarations (
-                id,
-                shipment_id,
-                declaration_id,
-                declaration_type,
-                declaration_number
-            )
-            VALUES (?, ?, ?, ?, ?)
-            RETURNING
-                id,
-                shipment_id,
-                declaration_id,
-                declaration_type,
-                declaration_number,
-                created_at
-            """;
+    private static final String UNIQUE_CONSTRAINT =
+            "uq_shipment_customs_declaration";
 
-    private final JdbcTemplate jdbcTemplate;
+    private final SpringDataShipmentCustomsDeclarationRepository repository;
+    private final ShipmentCustomsDeclarationPersistenceMapper mapper;
 
     public ShipmentCustomsDeclarationPersistenceAdapter(
-            JdbcTemplate jdbcTemplate
+            SpringDataShipmentCustomsDeclarationRepository repository,
+            ShipmentCustomsDeclarationPersistenceMapper mapper
     ) {
-        this.jdbcTemplate = jdbcTemplate;
+        this.repository = repository;
+        this.mapper = mapper;
     }
 
     @Override
+    @Transactional
     public ShipmentCustomsDeclaration save(
             UUID shipmentId,
             UUID declarationId,
             String declarationType,
             String declarationNumber
     ) {
-        try {
-            return jdbcTemplate.queryForObject(
-                    INSERT_SQL,
-                    (resultSet, rowNumber) -> new ShipmentCustomsDeclaration(
-                            resultSet.getObject("id", UUID.class),
-                            resultSet.getObject("shipment_id", UUID.class),
-                            resultSet.getObject("declaration_id", UUID.class),
-                            resultSet.getString("declaration_type"),
-                            resultSet.getString("declaration_number"),
-                            resultSet.getTimestamp("created_at").toInstant()
-                    ),
-                    UUID.randomUUID(),
-                    shipmentId,
-                    declarationId,
-                    declarationType,
-                    declarationNumber
-            );
+        ShipmentCustomsDeclarationEntity entity = mapper.toEntity(
+                shipmentId,
+                declarationId,
+                declarationType,
+                declarationNumber
+        );
 
-        } catch (DuplicateKeyException exception) {
-            throw new ShipmentCustomsDeclarationAlreadyAssociatedException();
+        try {
+            ShipmentCustomsDeclarationEntity saved =
+                    repository.saveAndFlush(entity);
+
+            return mapper.toDomain(saved);
+
+        } catch (DataIntegrityViolationException exception) {
+            if (isDuplicateAssociation(exception)) {
+                throw new ShipmentCustomsDeclarationAlreadyAssociatedException();
+            }
+
+            throw exception;
         }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ShipmentCustomsDeclaration> findByShipmentId(UUID shipmentId) {
+        return repository
+                .findAllByShipmentIdOrderByCreatedAtAscIdAsc(shipmentId)
+                .stream()
+                .map(mapper::toDomain)
+                .toList();
+    }
+
+    private boolean isDuplicateAssociation(Throwable exception) {
+        Throwable current = exception;
+
+        while (current != null) {
+            if (current instanceof ConstraintViolationException violation) {
+                return UNIQUE_CONSTRAINT.equals(violation.getConstraintName());
+            }
+
+            current = current.getCause();
+        }
+
+        return false;
     }
 }

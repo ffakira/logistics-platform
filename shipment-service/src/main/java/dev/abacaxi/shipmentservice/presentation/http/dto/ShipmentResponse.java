@@ -8,6 +8,7 @@ import java.util.UUID;
 import dev.abacaxi.shipmentservice.domain.model.PackageDetails;
 import dev.abacaxi.shipmentservice.domain.model.Shipment;
 import dev.abacaxi.shipmentservice.domain.model.ShipmentAddress;
+import dev.abacaxi.shipmentservice.domain.model.ShipmentCustomsDeclaration;
 import dev.abacaxi.shipmentservice.domain.model.ShipmentStatus;
 import dev.abacaxi.shipmentservice.domain.model.TrackingEvent;
 import dev.abacaxi.shipmentservice.domain.model.TrackingEventSource;
@@ -26,10 +27,18 @@ public record ShipmentResponse(
         PackageDetailsResponse packageDetails,
         AddressResponse sender,
         AddressResponse recipient,
-        List<TrackingEventResponse> trackingEvents
+        List<TrackingEventResponse> trackingEvents,
+        List<ShipmentCustomsDeclarationResponse> customsDeclarations
 ) {
 
     public static ShipmentResponse from(Shipment shipment) {
+        return from(shipment, List.of());
+    }
+
+    public static ShipmentResponse from(
+            Shipment shipment,
+            List<ShipmentCustomsDeclaration> customsDeclarations
+    ) {
         return new ShipmentResponse(
                 shipment.getId(),
                 shipment.getTrackingNumber(),
@@ -47,6 +56,9 @@ public record ShipmentResponse(
                 shipment.getTrackingEvents()
                         .stream()
                         .map(TrackingEventResponse::from)
+                        .toList(),
+                customsDeclarations.stream()
+                        .map(ShipmentCustomsDeclarationResponse::from)
                         .toList()
         );
     }
