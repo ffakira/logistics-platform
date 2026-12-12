@@ -2,6 +2,7 @@ package dev.abacaxi.customservices.infrastructure.siscomex.client;
 
 import java.time.Instant;
 
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -25,6 +26,7 @@ public class SiscomexAuthenticationClient {
     private final ObjectMapper objectMapper;
 
     public SiscomexAuthenticationClient(
+            @Qualifier("siscomexRestClient")
             RestClient siscomexRestClient,
             SiscomexProperties properties,
             ObjectMapper objectMapper

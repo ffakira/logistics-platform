@@ -1,26 +1,36 @@
 package dev.abacaxi.customservices.application.service;
 
+import java.time.Instant;
 import java.util.UUID;
 
+import dev.abacaxi.customservices.application.exception.CustomsDeclarationNotFoundException;
 import dev.abacaxi.customservices.application.port.in.ConsultCustomsDeclarationUseCase;
+import dev.abacaxi.customservices.application.port.out.CustomsDeclarationConsultationRepository;
 import dev.abacaxi.customservices.application.port.out.CustomsDeclarationRepository;
 import dev.abacaxi.customservices.application.port.out.SiscomexDuimpPort;
 import dev.abacaxi.customservices.domain.model.CustomsDeclaration;
+import dev.abacaxi.customservices.domain.model.CustomsDeclarationConsultation;
 import dev.abacaxi.customservices.domain.model.DeclarationType;
-import dev.abacaxi.customservices.application.exception.CustomsDeclarationNotFoundException;
+import dev.abacaxi.customservices.infrastructure.siscomex.mapper.SiscomexDuimpStatusMapper;
 
 public class ConsultCustomsDeclarationService
         implements ConsultCustomsDeclarationUseCase {
 
     private final CustomsDeclarationRepository repository;
+    private final CustomsDeclarationConsultationRepository consultationRepository;
     private final SiscomexDuimpPort siscomexDuimpPort;
+    private final SiscomexDuimpStatusMapper statusMapper;
 
     public ConsultCustomsDeclarationService(
             CustomsDeclarationRepository repository,
-            SiscomexDuimpPort siscomexDuimpPort
+            CustomsDeclarationConsultationRepository consultationRepository,
+            SiscomexDuimpPort siscomexDuimpPort,
+            SiscomexDuimpStatusMapper statusMapper
     ) {
         this.repository = repository;
+        this.consultationRepository = consultationRepository;
         this.siscomexDuimpPort = siscomexDuimpPort;
+        this.statusMapper = statusMapper;
     }
 
     @Override
@@ -38,10 +48,27 @@ public class ConsultCustomsDeclarationService
             );
         }
 
-        return siscomexDuimpPort.findRegisteredDuimp(
+        String response = siscomexDuimpPort.findRegisteredDuimp(
                 declaration.getDeclarationNumber(),
                 version
         );
+
+        statusMapper.mapResponse(response).ifPresent(newStatus -> {
+            declaration.updateStatus(newStatus);
+            repository.save(declaration);
+        });
+
+        consultationRepository.save(
+                new CustomsDeclarationConsultation(
+                        UUID.randomUUID(),
+                        declarationId,
+                        version,
+                        response,
+                        Instant.now()
+                )
+        );
+
+        return response;
     }
 
 }

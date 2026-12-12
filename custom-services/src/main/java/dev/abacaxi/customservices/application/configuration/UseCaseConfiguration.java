@@ -1,8 +1,12 @@
 package dev.abacaxi.customservices.application.configuration;
 
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
 import dev.abacaxi.customservices.application.port.in.ConsultCustomsDeclarationUseCase;
 import dev.abacaxi.customservices.application.port.in.ReceiveDuimpStatusNotificationUseCase;
 import dev.abacaxi.customservices.application.port.in.RegisterCustomsDeclarationUseCase;
+import dev.abacaxi.customservices.application.port.out.CustomsDeclarationConsultationRepository;
 import dev.abacaxi.customservices.application.port.out.CustomsDeclarationEventPublisher;
 import dev.abacaxi.customservices.application.port.out.CustomsDeclarationRepository;
 import dev.abacaxi.customservices.application.port.out.SiscomexDuimpPort;
@@ -10,9 +14,6 @@ import dev.abacaxi.customservices.application.service.ConsultCustomsDeclarationS
 import dev.abacaxi.customservices.application.service.ReceiveDuimpStatusNotificationService;
 import dev.abacaxi.customservices.application.service.RegisterCustomsDeclarationService;
 import dev.abacaxi.customservices.infrastructure.siscomex.mapper.SiscomexDuimpStatusMapper;
-
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
 
 @Configuration
 public class UseCaseConfiguration {
@@ -27,11 +28,15 @@ public class UseCaseConfiguration {
     @Bean
     ConsultCustomsDeclarationUseCase consultCustomsDeclarationUseCase(
             CustomsDeclarationRepository repository,
-            SiscomexDuimpPort siscomexDuimpPort
+            CustomsDeclarationConsultationRepository consultationRepository,
+            SiscomexDuimpPort siscomexDuimpPort,
+            SiscomexDuimpStatusMapper statusMapper
     ) {
         return new ConsultCustomsDeclarationService(
                 repository,
-                siscomexDuimpPort
+                consultationRepository,
+                siscomexDuimpPort,
+                statusMapper
         );
     }
 

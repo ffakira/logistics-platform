@@ -5,9 +5,17 @@ import java.util.Optional;
 import org.springframework.stereotype.Component;
 
 import dev.abacaxi.customservices.domain.model.DeclarationStatus;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 @Component
 public class SiscomexDuimpStatusMapper {
+
+    private final JsonMapper jsonMapper;
+
+    public SiscomexDuimpStatusMapper(JsonMapper jsonMapper) {
+        this.jsonMapper = jsonMapper;
+    }
 
     public Optional<DeclarationStatus> map(String siscomexStatus) {
         if (siscomexStatus == null) {
@@ -32,6 +40,21 @@ public class SiscomexDuimpStatusMapper {
 
             default -> Optional.empty();
         };
+    }
+
+    public Optional<DeclarationStatus> mapResponse(String response) {
+        try {
+            JsonNode root = jsonMapper.readTree(response);
+
+            String siscomexStatus = root
+                    .path("situacao")
+                    .path("situacaoDuimp")
+                    .asString(null);
+
+            return map(siscomexStatus);
+        } catch (RuntimeException exception) {
+            return Optional.empty();
+        }
     }
 
 }
