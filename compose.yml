@@ -1,5 +1,5 @@
   name: logistics-platform
-  
+
   services:
     postgres:
       image: postgres:18-alpine

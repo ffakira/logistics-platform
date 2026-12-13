@@ -13,5 +13,38 @@
         "description": "Can access administrative logistics operations"
       }
     ]
-  }
+  },
+  "clients": [
+    {
+      "clientId": "logistics-cli",
+      "name": "Logistics Development CLI",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "implicitFlowEnabled": false
+    }
+  ],
+  "users": [
+    {
+      "username": "operator-test",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "operator-test@example.invalid",
+      "firstName": "Development",
+      "lastName": "Operator",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "password",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "OPERATOR"
+      ]
+    }
+  ]
 }
