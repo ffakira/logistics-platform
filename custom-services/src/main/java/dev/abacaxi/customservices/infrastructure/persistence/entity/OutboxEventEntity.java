@@ -1,6 +1,7 @@
 package dev.abacaxi.customservices.infrastructure.persistence.entity;
 
 import java.time.Instant;
+import java.util.Objects;
 import java.util.UUID;
 
 import jakarta.persistence.Column;
@@ -32,6 +33,12 @@ public class OutboxEventEntity {
 
     @Column(name = "published_at")
     private Instant publishedAt;
+
+    @Column(name = "claim_id")
+    private UUID claimId;
+
+    @Column(name = "claimed_until")
+    private Instant claimedUntil;
 
     protected OutboxEventEntity() {
     }
@@ -68,8 +75,47 @@ public class OutboxEventEntity {
         return payload;
     }
 
+    public UUID getClaimId() {
+        return claimId;
+    }
+
+    public Instant getClaimedUntil() {
+        return claimedUntil;
+    }
+
+    public void claim(UUID claimId, Instant claimedUntil) {
+        this.claimId = Objects.requireNonNull(claimId);
+        this.claimedUntil = Objects.requireNonNull(claimedUntil);
+    }
+
     public void markPublished() {
         this.publishedAt = Instant.now();
+        clearClaim();
+    }
+
+    public void markPublished(UUID expectedClaimId) {
+        assertClaimOwnership(expectedClaimId);
+
+        this.publishedAt = Instant.now();
+        clearClaim();
+    }
+
+    public void releaseClaim(UUID expectedClaimId) {
+        assertClaimOwnership(expectedClaimId);
+        clearClaim();
+    }
+
+    private void assertClaimOwnership(UUID expectedClaimId) {
+        if (!Objects.equals(this.claimId, expectedClaimId)) {
+            throw new IllegalStateException(
+                    "Publisher does not own outbox event: " + id
+            );
+        }
+    }
+
+    private void clearClaim() {
+        this.claimId = null;
+        this.claimedUntil = null;
     }
 
 }
