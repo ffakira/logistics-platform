@@ -1,4 +1,4 @@
-package dev.abacaxi.customservices.infrastructure.siscomex.client;
+package dev.abacaxi.customservices.infrastructure.siscomex.duimp.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;

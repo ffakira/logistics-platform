@@ -24,7 +24,7 @@ import dev.abacaxi.customservices.application.port.out.SiscomexDuimpPort;
 import dev.abacaxi.customservices.application.service.ConsultCustomsDeclarationService;
 import dev.abacaxi.customservices.application.service.ReceiveDuimpStatusNotificationService;
 import dev.abacaxi.customservices.application.service.RegisterCustomsDeclarationService;
-import dev.abacaxi.customservices.infrastructure.siscomex.mapper.SiscomexDuimpStatusMapper;
+import dev.abacaxi.customservices.infrastructure.siscomex.duimp.mapper.SiscomexDuimpStatusMapper;
 import tools.jackson.databind.json.JsonMapper;
 
 @Configuration

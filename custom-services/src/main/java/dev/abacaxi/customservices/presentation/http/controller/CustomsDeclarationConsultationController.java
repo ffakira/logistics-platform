@@ -99,7 +99,7 @@ public class CustomsDeclarationConsultationController {
             @PathVariable String number,
             @PathVariable String version
     ) {
-        String response = siscomexDuimpPort.getDiagnostic(number, version);
+        String response = siscomexDuimpPort.requestDiagnostic(number, version);
 
         return ResponseEntity.accepted()
                 .contentType(MediaType.APPLICATION_JSON)

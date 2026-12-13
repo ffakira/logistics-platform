@@ -13,7 +13,7 @@ import dev.abacaxi.customservices.application.port.out.CustomsDeclarationReposit
 import dev.abacaxi.customservices.domain.model.CustomsDeclaration;
 import dev.abacaxi.customservices.domain.model.DeclarationStatus;
 import dev.abacaxi.customservices.domain.model.DeclarationType;
-import dev.abacaxi.customservices.infrastructure.siscomex.mapper.SiscomexDuimpStatusMapper;
+import dev.abacaxi.customservices.infrastructure.siscomex.duimp.mapper.SiscomexDuimpStatusMapper;
 
 public class ReceiveDuimpStatusNotificationService
         implements ReceiveDuimpStatusNotificationUseCase {

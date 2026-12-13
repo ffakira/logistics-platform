@@ -1,10 +1,9 @@
-
-package dev.abacaxi.customservices.infrastructure.siscomex.adapter;
+package dev.abacaxi.customservices.infrastructure.siscomex.duimp.adapter;
 
 import org.springframework.stereotype.Component;
 
 import dev.abacaxi.customservices.application.port.out.SiscomexDuimpPort;
-import dev.abacaxi.customservices.infrastructure.siscomex.client.SiscomexDuimpClient;
+import dev.abacaxi.customservices.infrastructure.siscomex.duimp.client.SiscomexDuimpClient;
 
 @Component
 public class SiscomexDuimpAdapter implements SiscomexDuimpPort {

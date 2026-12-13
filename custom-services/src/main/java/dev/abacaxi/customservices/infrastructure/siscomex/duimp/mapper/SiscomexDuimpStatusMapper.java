@@ -1,4 +1,4 @@
-package dev.abacaxi.customservices.infrastructure.siscomex.mapper;
+package dev.abacaxi.customservices.infrastructure.siscomex.duimp.mapper;
 
 import java.util.Optional;
 

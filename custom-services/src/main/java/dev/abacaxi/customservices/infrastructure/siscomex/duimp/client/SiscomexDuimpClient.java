@@ -1,5 +1,4 @@
-
-package dev.abacaxi.customservices.infrastructure.siscomex.client;
+package dev.abacaxi.customservices.infrastructure.siscomex.duimp.client;
 
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.MediaType;

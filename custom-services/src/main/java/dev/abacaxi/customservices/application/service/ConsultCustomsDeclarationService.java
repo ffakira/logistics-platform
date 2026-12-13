@@ -11,7 +11,7 @@ import dev.abacaxi.customservices.application.port.out.SiscomexDuimpPort;
 import dev.abacaxi.customservices.domain.model.CustomsDeclaration;
 import dev.abacaxi.customservices.domain.model.CustomsDeclarationConsultation;
 import dev.abacaxi.customservices.domain.model.DeclarationType;
-import dev.abacaxi.customservices.infrastructure.siscomex.mapper.SiscomexDuimpStatusMapper;
+import dev.abacaxi.customservices.infrastructure.siscomex.duimp.mapper.SiscomexDuimpStatusMapper;
 
 public class ConsultCustomsDeclarationService
         implements ConsultCustomsDeclarationUseCase {
