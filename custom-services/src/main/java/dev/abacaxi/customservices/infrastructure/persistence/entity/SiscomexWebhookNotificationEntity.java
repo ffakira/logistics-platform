@@ -3,8 +3,11 @@ package dev.abacaxi.customservices.infrastructure.persistence.entity;
 import java.time.Instant;
 import java.util.UUID;
 
+import dev.abacaxi.customservices.domain.model.SiscomexWebhookNotificationStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
@@ -24,8 +27,9 @@ public class SiscomexWebhookNotificationEntity {
     @Column(nullable = false, columnDefinition = "TEXT")
     private String payload;
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
-    private String status;
+    private SiscomexWebhookNotificationStatus status;
 
     @Column(name = "received_at", nullable = false)
     private Instant receivedAt;
@@ -59,7 +63,7 @@ public class SiscomexWebhookNotificationEntity {
         this.eventType = eventType;
         this.eventHash = eventHash;
         this.payload = payload;
-        this.status = "RECEIVED";
+        this.status = SiscomexWebhookNotificationStatus.RECEIVED;
         this.receivedAt = receivedAt;
     }
 
@@ -79,7 +83,7 @@ public class SiscomexWebhookNotificationEntity {
         return payload;
     }
 
-    public String getStatus() {
+    public SiscomexWebhookNotificationStatus getStatus() {
         return status;
     }
 
@@ -108,7 +112,7 @@ public class SiscomexWebhookNotificationEntity {
     }
 
     public void markProcessed() {
-        this.status = "PROCESSED";
+        this.status = SiscomexWebhookNotificationStatus.PROCESSED;
         this.processedAt = Instant.now();
         this.failureReason = null;
     }

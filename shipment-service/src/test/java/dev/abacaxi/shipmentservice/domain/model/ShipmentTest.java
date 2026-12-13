@@ -5,7 +5,10 @@ import java.time.Instant;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import org.junit.jupiter.api.Test;
 
 import dev.abacaxi.shipmentservice.domain.exception.InvalidShipmentTransitionException;
@@ -125,5 +128,87 @@ class ShipmentTest {
                 Instant.parse("2026-12-11T10:00:00Z"),
                 null
         );
+    }
+
+    @Test
+    void shouldRecordCustomsDeclarationStatusChange() {
+        Shipment shipment = createShipment();
+
+        boolean recorded = shipment.recordCustomsDeclarationStatusChange(
+                "Customs declaration status changed to PROCESSING",
+                "customs-event-001",
+                Instant.parse("2026-12-13T14:00:00Z")
+        );
+
+        assertTrue(recorded);
+        assertEquals(2, shipment.getTrackingEvents().size());
+
+        TrackingEvent event = shipment.getTrackingEvents().getLast();
+
+        assertEquals(TrackingEventSource.CUSTOMS, event.source());
+        assertEquals("customs-event-001", event.externalEventId());
+        assertEquals(
+                "Customs declaration status changed to PROCESSING",
+                event.description()
+        );
+    }
+
+    @Test
+    void shouldIgnoreDuplicateCustomsDeclarationStatusChange() {
+        Shipment shipment = createShipment();
+
+        String externalEventId = "customs-event-001";
+        Instant occurredAt = Instant.parse("2026-12-13T14:00:00Z");
+
+        boolean firstAttempt = shipment.recordCustomsDeclarationStatusChange(
+                "Customs declaration status changed to PROCESSING",
+                externalEventId,
+                occurredAt
+        );
+
+        boolean secondAttempt = shipment.recordCustomsDeclarationStatusChange(
+                "Customs declaration status changed to PROCESSING",
+                externalEventId,
+                occurredAt
+        );
+
+        assertTrue(firstAttempt);
+        assertFalse(secondAttempt);
+        assertEquals(2, shipment.getTrackingEvents().size());
+
+        long customsEvents = shipment.getTrackingEvents().stream()
+                .filter(event -> event.source() == TrackingEventSource.CUSTOMS)
+                .count();
+
+        assertEquals(1, customsEvents);
+    }
+
+    @Test
+    void shouldRecordCustomsEventsWithDifferentExternalEventIds() {
+        Shipment shipment = createShipment();
+
+        Instant occurredAt = Instant.parse("2026-12-13T14:00:00Z");
+
+        boolean firstRecorded = shipment.recordCustomsDeclarationStatusChange(
+                "Customs declaration status changed to PROCESSING",
+                "customs-event-001",
+                occurredAt
+        );
+
+        boolean secondRecorded = shipment.recordCustomsDeclarationStatusChange(
+                "Customs declaration status changed to UNDER_REVIEW",
+                "customs-event-002",
+                occurredAt.plusSeconds(60)
+        );
+
+        assertTrue(firstRecorded);
+        assertTrue(secondRecorded);
+        assertEquals(3, shipment.getTrackingEvents().size());
+
+        long customsEvents = shipment.getTrackingEvents().stream()
+                .filter(event -> event.source() == TrackingEventSource.CUSTOMS)
+                .count();
+
+        assertEquals(2, customsEvents);
     }
 }

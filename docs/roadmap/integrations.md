@@ -1,14 +1,14 @@
 # Logistics Platform Integration Roadmap
 
 **Status:** In progress  
-**Created:** 2026-12-11  
+**Last updated:** 2026-12-13  
 **Target for first milestone:** 2026-12-15
 
 ## 1. Objective
 
 Build a production-oriented logistics integration platform connecting internal microservices with external customs systems, particularly Brazil's Siscomex Portal Único.
 
-The goal is to demonstrate practical engineering capabilities in:
+The project demonstrates practical engineering capabilities in:
 
 - Distributed systems and microservice architecture.
 - External REST API integrations.
@@ -17,7 +17,7 @@ The goal is to demonstrate practical engineering capabilities in:
 - Data consistency and idempotency.
 - Resilience and fault tolerance.
 - Observability and auditability.
-- Automated integration testing and CI/CD.
+- Automated testing and CI/CD.
 
 This roadmap is the source of truth for integration development. Tasks should be marked complete only after implementation and verification.
 
@@ -25,7 +25,7 @@ This roadmap is the source of truth for integration development. Tasks should be
 
 ## 2. Current Architecture
 
-### Services
+### Services and infrastructure
 
 | Component | Responsibility |
 |---|---|
@@ -36,6 +36,7 @@ This roadmap is the source of truth for integration development. Tasks should be
 | Eureka | Service discovery |
 | PostgreSQL | Persistent application data |
 | Kafka | Asynchronous inter-service communication |
+| Keycloak | Identity and access management |
 
 ### Integration principles
 
@@ -45,13 +46,14 @@ This roadmap is the source of truth for integration development. Tasks should be
 4. External integrations must handle timeouts, failures and authentication expiry.
 5. Operations must be observable and auditable.
 6. Repeated requests and events must not create duplicate business operations.
+7. Message delivery guarantees and recovery behaviour must be explicit.
 
 ---
 
 ## 3. Phase 1: Shipment and Customs Integration
 
 **Priority:** Critical  
-**Status:** In progress
+**Status:** Implemented, with additional failure-path verification pending.
 
 ### 3.1 Customs declaration association
 
@@ -64,31 +66,25 @@ This roadmap is the source of truth for integration development. Tasks should be
 - [x] Return `201 Created` for successful association.
 - [x] Return `404 Not Found` for missing declarations.
 - [x] Return `409 Conflict` for duplicate associations.
-- [ ] Verify missing shipment handling.
-- [ ] Verify customs service unavailable handling.
 
 ### 3.2 Association retrieval
 
-Implement:
+- [x] Implement repository query for associations by shipment.
+- [x] Implement application service for association retrieval.
+- [x] Implement response DTO.
+- [x] Implement controller endpoint.
+- [x] Support retrieval of associated customs declarations.
+
+Endpoint:
 
 `GET /api/shipments/{trackingNumber}/customs-declarations`
 
-- [ ] Add repository query for associations by shipment.
-- [ ] Add application service for association retrieval.
-- [ ] Add response DTO.
-- [ ] Add controller endpoint.
-- [ ] Handle shipments without associated declarations.
-- [ ] Verify results using HTTP requests.
+### Remaining verification
 
-### 3.3 Customs consultation
-
-- [ ] Review existing Siscomex consultation implementation.
-- [ ] Define the internal customs consultation workflow.
-- [ ] Retrieve declaration information from Siscomex.
-- [ ] Persist consultation results and timestamps.
-- [ ] Track consultation failures.
-- [ ] Define how declaration status changes are represented.
-- [ ] Verify the workflow using the validation environment.
+- [ ] Verify missing shipment handling.
+- [ ] Verify customs service unavailable handling.
+- [ ] Verify retrieval with multiple associated declarations.
+- [ ] Verify retrieval when no declarations are associated.
 
 **Acceptance criteria**
 
@@ -99,7 +95,7 @@ A client can retrieve a shipment and its associated customs declarations. Custom
 ## 4. Phase 2: Siscomex Credential Management
 
 **Priority:** High  
-**Dependency:** Phase 1
+**Status:** Not started
 
 ### 4.1 Credential configuration
 
@@ -130,7 +126,8 @@ An authorised operator can configure and manage a Siscomex integration without e
 ## 5. Phase 3: Siscomex Authentication
 
 **Priority:** Critical  
-**Dependency:** Phase 2
+**Dependency:** Phase 2  
+**Status:** Not started
 
 ### 5.1 Authentication lifecycle
 
@@ -161,7 +158,8 @@ Custom Services can authenticate with the Siscomex validation environment, manag
 ## 6. Phase 4: Customs API Integration
 
 **Priority:** Critical  
-**Dependency:** Phase 3
+**Dependency:** Phase 3  
+**Status:** Partially implemented
 
 ### 6.1 External API client
 
@@ -175,7 +173,9 @@ Custom Services can authenticate with the Siscomex validation environment, manag
 
 ### 6.2 Customs operations
 
-- [ ] Implement declaration consultation.
+- [x] Implement customs declaration domain and persistence.
+- [x] Implement customs declaration lookup by ID.
+- [ ] Implement declaration consultation against the official Siscomex API.
 - [ ] Support relevant DUIMP operations.
 - [ ] Support relevant DU-E operations.
 - [ ] Implement access-key-related operations where supported by the official API.
@@ -185,67 +185,102 @@ Custom Services can authenticate with the Siscomex validation environment, manag
 - [ ] Handle declarations that cannot be found.
 - [ ] Handle unavailable external services.
 
-### 6.3 Synchronisation
+### 6.3 Webhook intake and synchronisation
 
-- [ ] Define which external statuses must be synchronised.
-- [ ] Implement status comparison.
-- [ ] Detect meaningful status changes.
-- [ ] Persist status history.
-- [ ] Prevent stale responses from overwriting newer information.
-- [ ] Define scheduled consultation policies.
+- [x] Implement Siscomex webhook notification persistence.
+- [x] Implement duplicate notification protection using event hashes.
+- [x] Persist incoming notifications with an initial `RECEIVED` status.
+- [x] Process notifications asynchronously.
+- [x] Mark successfully processed notifications as `PROCESSED`.
+- [x] Record failed notifications and dead-letter information.
+- [x] Support controlled replay of eligible failed notifications.
+- [ ] Validate webhook authentication and signature requirements against the official integration specification.
+- [ ] Verify behaviour against the Siscomex validation environment.
 
 **Acceptance criteria**
 
-Custom Services can perform supported customs operations through the official API and maintain an accurate internal representation of external declaration information.
+Custom Services can receive and process customs notifications while preserving notification history and supporting recovery from processing failures. Outbound consultation and authentication remain separate unfinished capabilities.
 
 ---
 
 ## 7. Phase 5: Event-Driven Integration
 
 **Priority:** High  
-**Dependency:** Phase 1 and Phase 4
+**Dependency:** Phase 1 and Phase 4  
+**Status:** Core implementation complete
 
 ### 7.1 Event publishing
 
-- [ ] Review existing customs event and outbox implementation.
-- [ ] Define event naming conventions.
-- [ ] Define event versioning.
-- [ ] Define event payload contracts.
-- [ ] Publish customs declaration registration events.
-- [ ] Publish customs status change events.
-- [ ] Publish customs consultation failure events where useful.
-- [ ] Ensure database changes and outbox records are transactionally consistent.
+- [x] Implement transactional customs outbox persistence.
+- [x] Implement outbox event claiming.
+- [x] Use PostgreSQL `FOR UPDATE SKIP LOCKED` for concurrent claim operations.
+- [x] Implement claim ownership using claim identifiers.
+- [x] Implement claim leases and expired-lease recovery.
+- [x] Publish outbox events to Kafka.
+- [x] Mark events as published after successful Kafka acknowledgement.
+- [x] Release claims after publication failures where possible.
+- [x] Stop processing the current batch after a publication failure.
+- [ ] Formalise event naming conventions.
+- [ ] Formalise event versioning.
+- [ ] Document all event payload contracts.
 
 ### 7.2 Shipment Service consumers
 
-- [ ] Implement customs event consumer.
-- [ ] Validate incoming event payloads.
-- [ ] Associate events with the correct shipment or declaration.
-- [ ] Update shipment-related customs information.
-- [ ] Implement idempotent event processing.
-- [ ] Handle duplicate events.
-- [ ] Handle out-of-order events.
-- [ ] Handle consumer failures and retries.
+- [x] Implement customs declaration status event consumer.
+- [x] Process customs status changes in Shipment Service.
+- [x] Associate events with the correct shipment and declaration.
+- [x] Implement domain-level duplicate event detection.
+- [x] Prevent duplicate tracking events using external event identifiers.
+- [x] Verify repeated processing of the same event.
+- [ ] Define and implement out-of-order event handling.
+- [ ] Verify consumer behaviour under concurrent delivery.
 
-### 7.3 Reliability
+### 7.3 Notification reliability
 
-- [ ] Define retry policies.
-- [ ] Configure dead-letter handling.
-- [ ] Implement failed-event investigation procedures.
-- [ ] Support safe event replay.
-- [ ] Monitor consumer lag.
-- [ ] Document delivery guarantees and limitations.
+- [x] Implement duplicate webhook notification protection.
+- [x] Implement notification processing status tracking.
+- [x] Implement dead-letter notification handling.
+- [x] Preserve failure reasons for investigation.
+- [x] Implement controlled notification replay.
+- [x] Verify replay eligibility and failure handling.
+
+### 7.4 Reliability verification
+
+- [x] Test outbox claim and ownership behaviour.
+- [x] Test expired lease recovery.
+- [x] Test concurrent outbox workers against PostgreSQL.
+- [x] Test publication failure and claim release.
+- [x] Test lost claim ownership.
+- [x] Test consumer idempotency.
+- [x] Run full Custom Services test suite.
+- [x] Run full Shipment Service test suite.
+- [x] Validate the end-to-end customs-to-shipment event flow.
+
+### Delivery guarantees and limitations
+
+The current outbox implementation provides **at-least-once delivery**, not exactly-once delivery.
+
+A Kafka acknowledgement can succeed while the subsequent database update fails. In that situation, the outbox event can be reclaimed and published again after its lease expires.
+
+Consequently:
+
+- Consumers must remain idempotent.
+- Duplicate message delivery is expected and must be safe.
+- Claim ownership prevents stale publishers from modifying another publisher's claim.
+- Lease expiration provides recovery when a publisher cannot release its claim.
+- Exactly-once business effects are enforced at the consumer's persistence boundary, not assumed from Kafka delivery semantics.
 
 **Acceptance criteria**
 
-Custom Services can publish customs events and Shipment Service can consume them reliably without duplicating business operations or losing recoverable events.
+Custom Services can publish customs events and Shipment Service can consume them without duplicating business operations. Recoverable publication and notification failures can be investigated and retried.
 
 ---
 
 ## 8. Phase 6: Resilience and Operational Visibility
 
 **Priority:** High  
-**Dependency:** Phases 3, 4 and 5
+**Dependency:** Phases 3, 4 and 5  
+**Status:** Pending
 
 ### 8.1 Resilience
 
@@ -256,6 +291,7 @@ Custom Services can publish customs events and Shipment Service can consume them
 - [ ] Handle temporary Siscomex unavailability.
 - [ ] Provide a way to retry failed operations safely.
 - [ ] Ensure repeated operations remain idempotent.
+- [ ] Define operational policies for abandoned outbox events and repeatedly failing messages.
 
 ### 8.2 Observability
 
@@ -267,6 +303,7 @@ Custom Services can publish customs events and Shipment Service can consume them
 - [ ] Track authentication failures.
 - [ ] Track external API response times.
 - [ ] Track Kafka consumer failures and lag.
+- [ ] Track outbox backlog and publication failures.
 - [ ] Define useful operational metrics.
 
 ### 8.3 Audit trail
@@ -287,20 +324,27 @@ An operator can identify failed integrations, understand why they failed and saf
 ## 9. Phase 7: Integration Testing and Delivery
 
 **Priority:** High  
-**Dependency:** All previous phases
+**Dependency:** All previous phases  
+**Status:** In progress
 
 ### 9.1 Automated testing
 
-- [ ] Test internal HTTP client behaviour.
+- [x] Test shipment and customs association behaviour.
+- [x] Test customs notification processing.
+- [x] Test dead-letter notification handling.
+- [x] Test notification replay.
+- [x] Test outbox publisher behaviour.
+- [x] Test outbox claim ownership and recovery.
+- [x] Test PostgreSQL-specific outbox SQL using Testcontainers.
+- [x] Test shipment consumer idempotency.
+- [x] Run full Custom Services test suite.
+- [x] Run full Shipment Service test suite.
 - [ ] Test external API response mapping.
 - [ ] Test authentication failures.
 - [ ] Test credential expiration.
 - [ ] Test timeout and unavailable-service scenarios.
-- [ ] Test duplicate requests.
-- [ ] Test Kafka event processing.
-- [ ] Test event replay and idempotency.
-- [ ] Test database transaction boundaries.
-- [ ] Add integration tests using the local Docker environment.
+- [ ] Test out-of-order event handling.
+- [ ] Expand end-to-end failure and recovery verification.
 
 ### 9.2 CI/CD
 
@@ -341,32 +385,35 @@ The project can be built, tested and started consistently. Another developer can
 
 ### Saturday, 12 December
 
-- [ ] Complete association retrieval endpoint.
-- [ ] Verify missing shipment handling.
+- [x] Implement association retrieval.
+- [x] Implement customs declaration lookup.
 - [ ] Verify unavailable customs service handling.
-- [ ] Review existing customs consultation implementation.
-- [ ] Verify declaration consultation.
+- [ ] Review outbound customs consultation requirements.
 
 ### Sunday, 13 December
 
-- [ ] Review existing Kafka outbox implementation.
-- [ ] Define customs event contracts.
-- [ ] Implement shipment customs event consumer.
-- [ ] Verify event processing and idempotency.
+- [x] Implement customs notification processing.
+- [x] Implement customs event publishing through the outbox.
+- [x] Implement Shipment Service event consumer.
+- [x] Verify event processing and idempotency.
+- [x] Verify outbox recovery and PostgreSQL claim behaviour.
+- [x] Verify dead-letter handling and replay.
+- [x] Run full Custom Services and Shipment Service test suites.
 
 ### Monday, 14 December
 
-- [ ] Review credential and authentication handling.
+- [ ] Review credential and authentication requirements.
 - [ ] Improve HTTP timeout and retry behaviour.
-- [ ] Add correlation IDs and structured logs.
+- [ ] Review correlation IDs and structured logs.
 - [ ] Verify integration failure scenarios.
+- [ ] Review event contracts and delivery guarantees.
 
 ### Tuesday, 15 December
 
 - [ ] Run the complete Docker Compose environment.
-- [ ] Execute the end-to-end workflow.
-- [ ] Verify database consistency.
-- [ ] Document architecture and API contracts.
+- [x] Validate the customs-to-shipment event flow.
+- [ ] Verify database consistency across the workflow.
+- [ ] Finalise architecture and API documentation.
 - [ ] Record remaining limitations and next milestones.
 
 **Important:** Actual Siscomex operations depend on validation-environment access, valid credentials, certificates and API permissions. A locally simulated response must never be presented as a successful real Siscomex operation.
@@ -403,16 +450,14 @@ A roadmap item can be marked complete when:
 
 ## 13. Progress Tracking
 
-Update this document whenever a milestone is completed.
-
 | Phase | Status |
 |---|---|
-| Shipment and Customs Integration | In progress |
+| Shipment and Customs Integration | Implemented, verification pending |
 | Credential Management | Not started |
 | Siscomex Authentication | Not started |
-| Customs API Integration | In progress |
-| Event-Driven Integration | Pending review |
-| Resilience and Observability | Not started |
+| Customs API Integration | Partially implemented |
+| Event-Driven Integration | Core implementation complete |
+| Resilience and Observability | Pending |
 | Testing and Delivery | In progress |
 
 **Long-term objective:** Deliver a demonstrable logistics platform with reliable internal services and a secure, resilient integration with Brazil's customs infrastructure.

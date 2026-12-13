@@ -2,6 +2,7 @@ package dev.abacaxi.customservices.infrastructure.messaging;
 
 import java.util.UUID;
 
+import dev.abacaxi.customservices.domain.model.SiscomexWebhookNotificationStatus;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -54,7 +55,7 @@ public class SiscomexNotificationConsumer {
                                     "Siscomex notification not found: " + notificationId
                             ));
 
-            if ("PROCESSED".equals(notification.getStatus())) {
+            if (notification.getStatus() == SiscomexWebhookNotificationStatus.PROCESSED) {
                 return;
             }
 
