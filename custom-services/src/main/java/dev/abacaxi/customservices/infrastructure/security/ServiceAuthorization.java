@@ -8,6 +8,8 @@ import org.springframework.stereotype.Component;
 @Component("serviceAuthorization")
 public class ServiceAuthorization {
 
+    private static final String USER_CLIENT = "logistics-cli";
+
     private static final String SHIPMENT_SERVICE_CLIENT =
             "logistics-shipment-service";
 
@@ -15,28 +17,25 @@ public class ServiceAuthorization {
             new SimpleGrantedAuthority("ROLE_CUSTOM_SERVICES_READ");
 
     public boolean isUser(Authentication authentication) {
-        if (!(authentication instanceof JwtAuthenticationToken jwtAuthentication)) {
-            return false;
-        }
-
-        return !isShipmentService(jwtAuthentication);
+        return hasClient(authentication, USER_CLIENT);
     }
 
     public boolean canReadCustomsDeclaration(Authentication authentication) {
+        if (hasClient(authentication, USER_CLIENT)) {
+            return true;
+        }
+
+        return hasClient(authentication, SHIPMENT_SERVICE_CLIENT)
+                && authentication.getAuthorities().contains(CUSTOM_SERVICES_READ);
+    }
+
+    private boolean hasClient(Authentication authentication, String clientId) {
         if (!(authentication instanceof JwtAuthenticationToken jwtAuthentication)) {
             return false;
         }
 
-        if (!isShipmentService(jwtAuthentication)) {
-            return true;
-        }
-
-        return authentication.getAuthorities().contains(CUSTOM_SERVICES_READ);
-    }
-
-    private boolean isShipmentService(JwtAuthenticationToken authentication) {
-        return SHIPMENT_SERVICE_CLIENT.equals(
-                authentication.getToken().getClaimAsString("azp")
+        return clientId.equals(
+                jwtAuthentication.getToken().getClaimAsString("azp")
         );
     }
 }
