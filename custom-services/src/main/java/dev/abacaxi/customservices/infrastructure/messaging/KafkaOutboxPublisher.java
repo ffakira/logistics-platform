@@ -1,6 +1,5 @@
 package dev.abacaxi.customservices.infrastructure.messaging;
 
-import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import org.slf4j.Logger;
@@ -10,7 +9,6 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import dev.abacaxi.customservices.infrastructure.persistence.entity.OutboxEventEntity;
-import dev.abacaxi.customservices.infrastructure.persistence.repository.SpringDataOutboxEventRepository;
 
 @Component
 public class KafkaOutboxPublisher {
@@ -18,34 +16,34 @@ public class KafkaOutboxPublisher {
     private static final Logger log =
             LoggerFactory.getLogger(KafkaOutboxPublisher.class);
 
-    private final SpringDataOutboxEventRepository repository;
+    private static final long SEND_TIMEOUT_SECONDS = 2;
+
+    private final ClaimOutboxEventsService claimService;
     private final KafkaTemplate<String, String> kafkaTemplate;
 
     public KafkaOutboxPublisher(
-            SpringDataOutboxEventRepository repository,
+            ClaimOutboxEventsService claimService,
             KafkaTemplate<String, String> kafkaTemplate
     ) {
-        this.repository = repository;
+        this.claimService = claimService;
         this.kafkaTemplate = kafkaTemplate;
     }
 
     @Scheduled(fixedDelayString = "${customs.events.outbox-poll-interval:1000}")
     public void publishPendingEvents() {
-        List<OutboxEventEntity> pendingEvents =
-                repository.findTop100ByPublishedAtIsNullOrderByCreatedAtAsc();
+        ClaimedOutboxBatch batch = claimService.claimNextBatch();
 
-        for (OutboxEventEntity event : pendingEvents) {
+        for (OutboxEventEntity event : batch.events()) {
             try {
                 kafkaTemplate.send(
                         event.getTopic(),
                         event.getMessageKey(),
                         event.getPayload()
-                ).get(2, TimeUnit.SECONDS);
-
-                event.markPublished();
-                repository.save(event);
+                ).get(SEND_TIMEOUT_SECONDS, TimeUnit.SECONDS);
 
             } catch (InterruptedException exception) {
+                releaseClaimSafely(event, batch.claimId());
+
                 Thread.currentThread().interrupt();
                 return;
 
@@ -56,9 +54,55 @@ public class KafkaOutboxPublisher {
                         exception
                 );
 
+                releaseClaimSafely(event, batch.claimId());
                 return;
             }
+
+            boolean published = claimService.markPublished(
+                    event.getId(),
+                    batch.claimId()
+            );
+
+            if (!published) {
+                log.error(
+                        "Kafka acknowledged outbox event {}, but publisher no longer owns its claim",
+                        event.getId()
+                );
+
+                return;
+            }
+
+            log.debug(
+                    "Published outbox event {} to topic {}",
+                    event.getId(),
+                    event.getTopic()
+            );
         }
     }
 
+    private void releaseClaimSafely(
+            OutboxEventEntity event,
+            java.util.UUID claimId
+    ) {
+        try {
+            boolean released = claimService.releaseClaim(
+                    event.getId(),
+                    claimId
+            );
+
+            if (!released) {
+                log.warn(
+                        "Could not release claim for outbox event {} because ownership was lost",
+                        event.getId()
+                );
+            }
+
+        } catch (Exception exception) {
+            log.error(
+                    "Failed to release claim for outbox event {}. It will become available after lease expiration.",
+                    event.getId(),
+                    exception
+            );
+        }
+    }
 }

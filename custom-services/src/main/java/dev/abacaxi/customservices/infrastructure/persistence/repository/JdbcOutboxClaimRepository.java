@@ -1,6 +1,6 @@
-
 package dev.abacaxi.customservices.infrastructure.persistence.repository;
 
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -48,15 +48,18 @@ public class JdbcOutboxClaimRepository {
                 CLAIM_SQL,
                 (resultSet, rowNumber) ->
                         resultSet.getObject("id", UUID.class),
-                now,
+                Timestamp.from(now),
                 batchSize,
                 claimId,
-                claimedUntil
+                Timestamp.from(claimedUntil)
         );
     }
 
-
-    public boolean markPublished(UUID eventId, UUID claimId, Instant publishedAt) {
+    public boolean markPublished(
+            UUID eventId,
+            UUID claimId,
+            Instant publishedAt
+    ) {
         int updated = jdbcTemplate.update(
                 """
                 UPDATE customs.outbox_events
@@ -67,7 +70,7 @@ public class JdbcOutboxClaimRepository {
                   AND claim_id = ?
                   AND published_at IS NULL
                 """,
-                publishedAt,
+                Timestamp.from(publishedAt),
                 eventId,
                 claimId
         );
@@ -91,5 +94,4 @@ public class JdbcOutboxClaimRepository {
 
         return updated == 1;
     }
-
 }
