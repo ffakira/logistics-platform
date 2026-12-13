@@ -52,9 +52,12 @@ public class KafkaConfiguration {
                         )
                 );
 
-        return new DefaultErrorHandler(
-                recoverer,
-                new FixedBackOff(1_000L, 5L)
-        );
+        DefaultErrorHandler errorHandler =
+                new DefaultErrorHandler(
+                        recoverer,
+                        new FixedBackOff(1_000L, 5L)
+                );
+
+        return errorHandler;
     }
 }

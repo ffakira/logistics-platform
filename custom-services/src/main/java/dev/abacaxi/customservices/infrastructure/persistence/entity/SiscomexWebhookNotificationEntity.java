@@ -33,6 +33,18 @@ public class SiscomexWebhookNotificationEntity {
     @Column(name = "processed_at")
     private Instant processedAt;
 
+    @Column(name = "dead_lettered_at")
+    private Instant deadLetteredAt;
+
+    @Column(name = "failure_reason", columnDefinition = "TEXT")
+    private String failureReason;
+
+    @Column(name = "replay_count", nullable = false)
+    private int replayCount;
+
+    @Column(name = "last_replayed_at")
+    private Instant lastReplayedAt;
+
     protected SiscomexWebhookNotificationEntity() {
     }
 
@@ -79,8 +91,25 @@ public class SiscomexWebhookNotificationEntity {
         return processedAt;
     }
 
+    public Instant getDeadLetteredAt() {
+        return deadLetteredAt;
+    }
+
+    public String getFailureReason() {
+        return failureReason;
+    }
+
+    public int getReplayCount() {
+        return replayCount;
+    }
+
+    public Instant getLastReplayedAt() {
+        return lastReplayedAt;
+    }
+
     public void markProcessed() {
         this.status = "PROCESSED";
         this.processedAt = Instant.now();
+        this.failureReason = null;
     }
 }

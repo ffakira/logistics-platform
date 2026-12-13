@@ -28,4 +28,34 @@ public interface SpringDataSiscomexWebhookNotificationRepository
             @Param("payload") String payload,
             @Param("receivedAt") Instant receivedAt
     );
+
+    @Modifying
+    @Query(value = """
+            UPDATE customs.siscomex_webhook_notifications
+            SET dead_lettered_at = COALESCE(dead_lettered_at, :deadLetteredAt),
+                failure_reason = :failureReason
+            WHERE id = :id
+              AND status <> 'PROCESSED'
+            """, nativeQuery = true)
+    int markDeadLettered(
+            @Param("id") UUID id,
+            @Param("failureReason") String failureReason,
+            @Param("deadLetteredAt") Instant deadLetteredAt
+    );
+
+    @Modifying
+    @Query(value = """
+            UPDATE customs.siscomex_webhook_notifications
+            SET dead_lettered_at = NULL,
+                failure_reason = NULL,
+                replay_count = replay_count + 1,
+                last_replayed_at = :replayedAt
+            WHERE id = :id
+              AND dead_lettered_at IS NOT NULL
+              AND status <> 'PROCESSED'
+            """, nativeQuery = true)
+    int markReplayRequested(
+            @Param("id") UUID id,
+            @Param("replayedAt") Instant replayedAt
+    );
 }
