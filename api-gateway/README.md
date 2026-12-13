@@ -1,6 +1,10 @@
+
+
 # API Gateway
 
-The API Gateway is the external HTTP entry point for the Logistics Platform. It uses Spring Cloud Gateway (WebFlux) to route incoming requests to registered backend services through Eureka service discovery and Spring Cloud LoadBalancer.
+The API Gateway is the external HTTP entry point for the Logistics Platform. It uses Spring Cloud Gateway WebFlux to route requests to backend services through Eureka service discovery and Spring Cloud LoadBalancer.
+
+It also has OAuth2 Resource Server configuration for validating JWT access tokens issued by Keycloak.
 
 ## Responsibilities
 
@@ -8,25 +12,35 @@ The API Gateway is the external HTTP entry point for the Logistics Platform. It 
 - Route requests to backend services using logical service names.
 - Resolve service instances through Eureka.
 - Distribute requests through Spring Cloud LoadBalancer.
-- Expose gateway and application health information through Spring Boot Actuator.
+- Validate JWT access tokens using the configured OAuth2 issuer and JWK endpoint.
 - Retrieve routing and infrastructure configuration from Spring Cloud Config Server.
+- Expose health, application information and gateway management endpoints.
 
 ## Architecture
 
 ```mermaid
 flowchart TD
-    Client[HTTP Client]
-    Gateway[API Gateway :8080]
-    Eureka[Eureka Discovery Server :8761]
-    Shipment[Shipment Service :8081]
+    Client["HTTP Client"]
+    Keycloak["Keycloak"]
+    Gateway["API Gateway :8080"]
+    Eureka["Eureka :8761"]
+    Shipment["Shipment Service :8081"]
+    Customs["Custom Services :8082"]
 
-    Client -->|/api/shipments/**| Gateway
-    Gateway -->|Resolve shipment-service| Eureka
-    Eureka -->|Available instances| Gateway
-    Gateway -->|Load-balanced HTTP request| Shipment
+    Client -->|"Access token"| Gateway
+    Client -.->|"Authenticate"| Keycloak
+    Gateway -.->|"JWT validation"| Keycloak
+
+    Gateway -->|"Resolve service instances"| Eureka
+    Eureka -->|"Available instances"| Gateway
+
+    Gateway -->|"/api/shipments/**"| Shipment
+    Gateway -->|"/api/webhooks/siscomex/**"| Customs
+    Gateway -->|"/api/customs-declarations/**"| Customs
+    Gateway -->|"/api/admin/**"| Customs
 ```
 
-The gateway resolves `shipment-service` through Eureka rather than depending on a fixed backend hostname or IP address.
+The gateway uses logical service identifiers rather than fixed backend container addresses. Eureka provides service instances, while Spring Cloud LoadBalancer selects an available destination.
 
 ## Technology Stack
 
@@ -39,6 +53,7 @@ The gateway resolves `shipment-service` through Eureka rather than depending on 
 | Spring Cloud LoadBalancer | Client-side load balancing |
 | Netflix Eureka Client | Service discovery |
 | Spring Cloud Config Client | Externalised configuration |
+| Spring Security OAuth2 Resource Server | JWT validation |
 | Spring Boot Actuator | Health and operational endpoints |
 | Maven | Build and dependency management |
 
@@ -49,51 +64,124 @@ api-gateway/
 ├── .mvn/
 ├── src/
 │   ├── main/
+│   │   ├── java/
 │   │   └── resources/
 │   │       └── application.properties
 │   └── test/
-│       └── java/
 ├── mvnw
 ├── mvnw.cmd
 └── pom.xml
 ```
 
-Gateway route definitions are maintained in the central configuration repository rather than hardcoded in application classes.
+Gateway route definitions and central security properties are maintained in the configuration repository rather than hardcoded in application classes.
 
 ## Routing Configuration
 
-The current route is defined in `config-repo/api-gateway.properties`:
+The current route definitions are maintained in:
 
-```properties
-spring.cloud.gateway.server.webflux.routes[0].id=shipment-service
-spring.cloud.gateway.server.webflux.routes[0].uri=lb://shipment-service
-spring.cloud.gateway.server.webflux.routes[0].predicates[0]=Path=/api/shipments/**
+```text
+config-repo/api-gateway.properties
 ```
 
-| Property | Value | Description |
+### Configured routes
+
+| Route ID | Path predicate | Destination |
 |---|---|---|
-| Route ID | `shipment-service` | Identifies the gateway route |
-| Destination | `lb://shipment-service` | Resolves the service through Spring Cloud LoadBalancer |
-| Predicate | `/api/shipments/**` | Matches shipment API requests |
+| `shipment-service` | `/api/shipments/**` | `lb://shipment-service` |
+| `custom-services-webhooks` | `/api/webhooks/siscomex/**` | `lb://custom-services` |
+| `custom-services-declarations` | `/api/customs-declarations/**` | `lb://custom-services` |
+| `custom-services-admin` | `/api/admin/**` | `lb://custom-services` |
 
-### Available Route
+The `lb://` scheme instructs Spring Cloud Gateway to resolve the destination through Spring Cloud LoadBalancer.
 
-| Method | Gateway path | Destination |
-|---|---|---|
-| `POST` | `/api/shipments` | Shipment Service |
-| `GET` | `/api/shipments/{trackingNumber}` | Shipment Service |
-| `POST` | `/api/shipments/{trackingNumber}/customs-declarations` | Shipment Service |
-| `GET` | `/api/shipments/{trackingNumber}/customs-declarations` | Shipment Service |
+The gateway forwards the original request path. No path rewriting is configured for these routes.
 
-The gateway matches the path and forwards the request to the selected service. The route does not currently rewrite the request path.
+The route predicates match paths rather than individual HTTP methods. The destination service remains responsible for endpoint-level method handling and business validation.
 
-The route is path-based and does not restrict HTTP methods at the gateway level. The backend service remains responsible for handling supported methods and endpoint behaviour.
+### Example requests
 
-Only the shipment route is currently configured. Customs declaration endpoints are not independently routed through the gateway at this stage.
+Register a shipment:
+
+```http
+POST /api/shipments
+```
+
+Retrieve a shipment:
+
+```http
+GET /api/shipments/{trackingNumber}
+```
+
+Associate a customs declaration:
+
+```http
+POST /api/shipments/{trackingNumber}/customs-declarations
+```
+
+Receive a Siscomex webhook:
+
+```text
+/api/webhooks/siscomex/**
+```
+
+Retrieve a customs declaration:
+
+```http
+GET /api/customs-declarations/{id}
+```
+
+Administrative operations are routed through:
+
+```text
+/api/admin/**
+```
+
+The exact HTTP operations supported by each destination are defined by its controllers.
+
+## Security
+
+Keycloak provides identity and access management for the platform.
+
+The gateway's central configuration includes OAuth2 Resource Server JWT properties:
+
+```properties
+spring.security.oauth2.resourceserver.jwt.issuer-uri=http://localhost:8180/realms/logistics
+spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://keycloak:8080/realms/logistics/protocol/openid-connect/certs
+```
+
+The issuer URI identifies the expected token issuer. The JWK set URI provides the public signing keys used for token signature validation.
+
+The local and Docker addresses differ intentionally:
+
+- `localhost:8180` is the host-facing Keycloak address.
+- `keycloak:8080` is the Keycloak address inside the Docker Compose network.
+
+### Authentication flow
+
+1. A client authenticates with Keycloak.
+2. Keycloak issues an access token.
+3. The client includes the token in the `Authorization` header.
+4. The gateway's resource-server security configuration validates the token.
+5. The request is routed to the selected backend service.
+
+Example:
+
+```http
+GET /api/shipments/TRK-2026-000001
+Authorization: Bearer <access-token>
+```
+
+Backend services also have their own security configuration. Gateway authentication does not replace service-to-service authentication.
+
+### Service-to-service authentication
+
+Shipment Service uses OAuth2 client credentials when communicating with Custom Services.
+
+This keeps internal service authentication separate from external client authentication.
 
 ## Configuration
 
-The gateway uses Spring Cloud Config Client to retrieve its configuration.
+The gateway uses Spring Cloud Config Client to retrieve centralised configuration.
 
 ### Local configuration
 
@@ -115,9 +203,15 @@ eureka.client.service-url.defaultZone=http://localhost:8761/eureka/
 - HTTP server port.
 - Eureka service registry address.
 - Gateway route definitions.
-- Actuator endpoint exposure and gateway access configuration.
+- Actuator endpoint exposure.
+- Gateway management access configuration.
+- OAuth2 Resource Server JWT issuer and JWK configuration.
 
-The Eureka URL can be overridden through the `EUREKA_URL` environment variable.
+The Eureka URL supports an environment-variable override:
+
+```text
+EUREKA_URL
+```
 
 In Docker Compose, the gateway connects to:
 
@@ -128,7 +222,7 @@ http://discovery-server:8761/eureka/
 
 ## Running Locally
 
-The gateway depends on the Config Server and Eureka Discovery Server for its normal platform integration.
+The gateway depends on Config Server and Eureka for its normal platform integration.
 
 Start the infrastructure services from the repository root:
 
@@ -136,7 +230,9 @@ Start the infrastructure services from the repository root:
 docker compose up -d discovery-server config-server
 ```
 
-Then run the gateway:
+Keycloak must also be available when testing JWT authentication.
+
+Run the gateway:
 
 ```bash
 cd api-gateway
@@ -161,7 +257,7 @@ Run the generated JAR:
 java -jar target/api-gateway-0.0.1-SNAPSHOT.jar
 ```
 
-The Config Server and Eureka Server must be reachable using the configured addresses.
+The Config Server, Eureka Server and, when validating JWTs, Keycloak must be reachable through their configured addresses.
 
 ## Running with Docker Compose
 
@@ -189,7 +285,7 @@ docker compose logs -f api-gateway
 
 ## Actuator Endpoints
 
-The central gateway configuration exposes:
+The central configuration exposes the following Actuator endpoints:
 
 | Endpoint | Purpose |
 |---|---|
@@ -197,35 +293,36 @@ The central gateway configuration exposes:
 | `/actuator/info` | Application information |
 | `/actuator/gateway` | Gateway route and operational information |
 
-Gateway actuator access is configured as read-only.
+Gateway management access is configured as read-only.
 
-Example:
+Check application health:
 
 ```bash
 curl http://localhost:8080/actuator/health
 ```
 
-Inspect registered gateway routes:
+Inspect configured gateway routes:
 
 ```bash
 curl http://localhost:8080/actuator/gateway/routes
 ```
 
-These endpoints are currently exposed for development and operational inspection. Production deployment should apply an explicit management endpoint security and network access policy.
+These endpoints are intended for development and operational inspection. Production deployment must apply an explicit management endpoint security and network access policy.
 
 ## Service Discovery and Load Balancing
 
-The gateway uses the logical service identifier:
+The gateway uses logical service identifiers:
 
 ```text
 lb://shipment-service
+lb://custom-services
 ```
 
 The `lb://` scheme instructs Spring Cloud Gateway to resolve the destination through Spring Cloud LoadBalancer.
 
 Eureka provides the available service instances. This separates routing configuration from the physical location of backend instances.
 
-The gateway therefore does not need a hardcoded shipment-service container address.
+The gateway therefore does not need hardcoded shipment-service or custom-services container addresses.
 
 ## Current Scope
 
@@ -236,30 +333,33 @@ Implemented:
 - [x] Spring Cloud LoadBalancer integration.
 - [x] Spring Cloud Config integration.
 - [x] Shipment service route.
+- [x] Siscomex webhook route.
+- [x] Customs declaration route.
+- [x] Administrative API route.
+- [x] OAuth2 Resource Server JWT configuration.
+- [x] Keycloak issuer and JWK configuration.
 - [x] Actuator health and gateway endpoint exposure.
 - [x] Docker Compose integration.
 
-Not currently implemented:
+Remaining improvements:
 
-- [ ] Authentication and authorisation at the gateway.
 - [ ] Rate limiting and request throttling.
 - [ ] Centralised API versioning.
-- [ ] CORS policy management.
+- [ ] Explicit CORS policy management.
 - [ ] Request correlation and distributed tracing.
 - [ ] Circuit breaker and gateway-level retry policies.
-- [ ] Additional backend service routes.
-- [ ] Production-grade gateway security policies.
+- [ ] Production-grade management endpoint security.
+- [ ] Additional gateway-level security policies and automated security tests.
 
 ## Future Improvements
 
 Potential enhancements include:
 
-1. **Security:** Introduce OAuth2 resource server integration and JWT validation at the gateway.
-2. **Traffic management:** Add rate limiting and request throttling.
-3. **Resilience:** Introduce circuit breakers and carefully scoped retry policies.
-4. **Observability:** Add distributed tracing and correlation IDs across service boundaries.
-5. **API versioning:** Establish a consistent versioning strategy for external API consumers.
-6. **Routing:** Expose additional services through explicit route definitions.
+1. **Traffic management:** Add rate limiting and request throttling.
+2. **Resilience:** Introduce circuit breakers and carefully scoped retry policies.
+3. **Observability:** Add distributed tracing and correlation IDs across service boundaries.
+4. **API versioning:** Establish a consistent versioning strategy for external API consumers.
+5. **Operational security:** Restrict management endpoints and define production network access policies.
 
 These are planned improvements, not existing gateway capabilities.
 
@@ -267,5 +367,6 @@ These are planned improvements, not existing gateway capabilities.
 
 - [Logistics Platform](../README.md)
 - [Discovery Server](../discovery-server/README.md)
+- [Config Server](../config-server/README.md)
 - [Shipment Service](../shipment-service/README.md)
 - [Custom Services](../custom-services/README.md)

@@ -71,24 +71,33 @@ This roadmap is the source of truth for integration development. Tasks should be
 
 - [x] Implement repository query for associations by shipment.
 - [x] Implement application service for association retrieval.
-- [x] Implement response DTO.
-- [x] Implement controller endpoint.
-- [x] Support retrieval of associated customs declarations.
+- [x] Implement response DTO for customs declaration associations.
+- [x] Include associated customs declarations in the shipment response.
+- [x] Retrieve shipment and its customs associations through a single endpoint.
 
 Endpoint:
 
-`GET /api/shipments/{trackingNumber}/customs-declarations`
+```http
+GET /api/shipments/{trackingNumber}
+```
+
+The endpoint returns the shipment details together with its associated customs declarations in the `customsDeclarations` response property.
+
+There is no separate `GET /api/shipments/{trackingNumber}/customs-declarations` endpoint in the current implementation.
 
 ### Remaining verification
 
 - [ ] Verify missing shipment handling.
-- [ ] Verify customs service unavailable handling.
+- [ ] Verify customs service unavailable handling during association creation.
 - [ ] Verify retrieval with multiple associated declarations.
 - [ ] Verify retrieval when no declarations are associated.
+- [ ] Verify the shipment response remains consistent when customs associations are present.
 
 **Acceptance criteria**
 
-A client can retrieve a shipment and its associated customs declarations. Customs information is retrieved through Custom Services, without direct database access between services.
+A client can retrieve a shipment and its associated customs declarations through `GET /api/shipments/{trackingNumber}`.
+
+Customs declaration information is owned by Custom Services. Shipment Service stores association metadata and retrieves declaration information through the internal service API during association creation. No direct database access occurs between services.
 
 ---
 

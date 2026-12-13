@@ -1,8 +1,10 @@
+
+
 # Shipment Service
 
-The Shipment Service manages shipment registration, shipment information, delivery lifecycle rules, and tracking history within the Logistics Platform.
+Shipment Service manages shipment registration, shipment information, delivery lifecycle rules, tracking history and customs declaration associations within the Logistics Platform.
 
-It is a Spring Boot microservice built around a domain model that controls valid shipment state transitions and preserves tracking events.
+It is a Spring Boot microservice built around a domain model that controls valid shipment state transitions and preserves tracking events. It also consumes customs declaration status-change events published by Custom Services through Apache Kafka.
 
 ## Responsibilities
 
@@ -11,8 +13,12 @@ It is a Spring Boot microservice built around a domain model that controls valid
 - Maintain shipment details, sender and recipient addresses, and package information.
 - Enforce valid shipment lifecycle transitions in the domain model.
 - Maintain an append-only tracking-event history.
+- Associate customs declarations with shipments.
+- Retrieve associated customs declaration information.
+- Consume customs declaration status-change events from Kafka.
+- Record customs status changes in shipment tracking history.
+- Prevent duplicate customs tracking events.
 - Persist shipment data and tracking information in PostgreSQL.
-- Provide the shipment-side persistence schema for customs declaration associations.
 
 ## Architecture
 
@@ -24,12 +30,14 @@ shipment-service/
     ├── main/
     │   ├── java/dev/abacaxi/shipmentservice/
     │   │   ├── application/
+    │   │   │   ├── event/
     │   │   │   ├── port/
     │   │   │   └── service/
     │   │   ├── domain/
     │   │   │   ├── exception/
     │   │   │   └── model/
     │   │   ├── infrastructure/
+    │   │   │   ├── messaging/
     │   │   │   └── persistence/
     │   │   │       ├── adapter/
     │   │   │       ├── entity/
@@ -48,13 +56,24 @@ shipment-service/
 | Layer | Responsibility |
 |---|---|
 | Presentation | HTTP controllers, request validation, response DTOs |
-| Application | Shipment registration use case and repository port |
-| Domain | Shipment aggregate, package details, addresses, status transitions, tracking events |
-| Infrastructure | Spring Data JPA, persistence entities, mapping, PostgreSQL adapter |
+| Application | Shipment use cases, customs association, event processing and repository ports |
+| Domain | Shipment aggregate, package details, addresses, status transitions and tracking events |
+| Infrastructure | Persistence adapters, JPA entities, database mapping and Kafka consumers |
 
-The application layer depends on the `ShipmentRepository` port. The infrastructure layer implements that port through `ShipmentPersistenceAdapter`.
+The application layer depends on repository and integration ports. Infrastructure adapters implement those ports.
 
-The domain model does not depend on Spring MVC or JPA.
+The domain model does not depend on Spring MVC, Kafka or JPA.
+
+### External integrations
+
+| Integration | Responsibility |
+|---|---|
+| Custom Services | Customs declaration lookup and association |
+| Apache Kafka | Asynchronous customs status-change events |
+| PostgreSQL | Shipment and tracking persistence |
+| Eureka | Service discovery |
+| Spring Cloud Config | Centralised configuration |
+| API Gateway | External HTTP entry point |
 
 ## Technology Stack
 
@@ -63,6 +82,10 @@ The domain model does not depend on Spring MVC or JPA.
 | Java 25 | Runtime and language |
 | Spring Boot 4.2.0 | Application framework |
 | Spring Cloud 2026.0.0 | Service discovery and externalised configuration |
+| Spring Web | REST API |
+| Spring Security | API and service authentication |
+| Spring OAuth2 Client | Service-to-service authentication |
+| Spring Kafka | Event consumption |
 | Spring Data JPA | Persistence |
 | PostgreSQL 18 | Relational database |
 | Flyway | Database schema migrations |
@@ -79,7 +102,11 @@ Base URL:
 http://localhost:8081
 ```
 
-All endpoints are currently exposed under `/api/shipments`.
+All shipment endpoints are exposed under:
+
+```text
+/api/shipments
+```
 
 ### Register a shipment
 
@@ -132,7 +159,7 @@ A successful registration returns `201 Created`.
 
 The `carrierId` must reference an existing carrier in the database.
 
-The application validates the request, constructs the domain objects, creates the initial shipment state, and persists the aggregate.
+The application validates the request, constructs the domain objects, creates the initial shipment state and persists the aggregate.
 
 A newly accepted shipment starts with:
 
@@ -164,27 +191,92 @@ Returns the shipment response containing:
 - Acceptance timestamp
 - Estimated delivery timestamp
 - Actual delivery timestamp, when available
+- Package details
+- Sender and recipient addresses
+- Tracking-event history
+- Associated customs declarations
 
 Returns `404 Not Found` when the tracking number does not exist.
 
-### Response example
+### Associate a customs declaration
+
+```http
+POST /api/shipments/{trackingNumber}/customs-declarations
+Content-Type: application/json
+```
+
+Associates an existing customs declaration with a shipment.
+
+Example:
+
+```http
+POST /api/shipments/TRK-2026-000001/customs-declarations
+Content-Type: application/json
+```
+
+Request:
 
 ```json
 {
-  "id": "22222222-2222-2222-2222-222222222222",
-  "trackingNumber": "TRK-2026-000001",
-  "carrierId": "11111111-1111-1111-1111-111111111111",
-  "carrierReference": "CARRIER-REF-001",
-  "status": "ACCEPTED",
-  "originCountryCode": "BR",
-  "destinationCountryCode": "DE",
-  "acceptedAt": "2026-12-11T10:00:00Z",
-  "estimatedDeliveryAt": "2026-12-20T12:00:00Z",
-  "deliveredAt": null
+  "declarationId": "33333333-3333-3333-3333-333333333333"
 }
 ```
 
-The identifiers and timestamps above are illustrative.
+The `declarationId` must reference a declaration registered in Custom Services.
+
+The association workflow is:
+
+1. Shipment Service finds the shipment by tracking number.
+2. It retrieves the customs declaration through the Custom Services integration.
+3. It persists the association in its own database.
+4. It returns the created association.
+
+A successful association returns `201 Created`.
+
+Example response:
+
+```json
+{
+  "id": "44444444-4444-4444-4444-444444444444",
+  "shipmentId": "22222222-2222-2222-2222-222222222222",
+  "declarationId": "33333333-3333-3333-3333-333333333333",
+  "declarationType": "DUIMP",
+  "declarationNumber": "26BR00000000001",
+  "createdAt": "2026-12-11T10:00:00Z"
+}
+```
+
+The identifiers and timestamps are illustrative.
+
+### Retrieve associated customs declarations
+
+Customs associations are included in the shipment retrieval response.
+
+```http
+GET /api/shipments/{trackingNumber}
+```
+
+The `customsDeclarations` property contains the declarations associated with that shipment.
+
+Example response fragment:
+
+```json
+{
+  "trackingNumber": "TRK-2026-000001",
+  "customsDeclarations": [
+    {
+      "id": "44444444-4444-4444-4444-444444444444",
+      "shipmentId": "22222222-2222-2222-2222-222222222222",
+      "declarationId": "33333333-3333-3333-3333-333333333333",
+      "declarationType": "DUIMP",
+      "declarationNumber": "26BR00000000001",
+      "createdAt": "2026-12-11T10:00:00Z"
+    }
+  ]
+}
+```
+
+There is no separate customs-association retrieval endpoint in the current controller.
 
 ## Shipment Domain
 
@@ -214,7 +306,7 @@ EXCEPTION                                +--> OUT_FOR_DELIVERY
    +--> RETURN_TO_SENDER
 ```
 
-The complete transition rules are defined in the domain model:
+The transition rules are defined in the domain model:
 
 | Current status | Allowed next status |
 |---|---|
@@ -247,7 +339,7 @@ Each event records:
 - Time the event occurred
 - Time the event was recorded
 
-Supported event sources in the current domain and database schema include:
+Supported event sources include:
 
 - `CARRIER`
 - `INTERNAL`
@@ -256,7 +348,142 @@ Supported event sources in the current domain and database schema include:
 
 The domain returns an immutable copy of its tracking-event collection, preventing callers from directly modifying its history.
 
-A dedicated HTTP endpoint for retrieving or managing tracking events is not currently exposed.
+Tracking events are included in the shipment retrieval response.
+
+There is no separate tracking-event management endpoint in the current controller.
+
+## Customs Declaration Integration
+
+Shipment Service does not own customs declaration records. Custom Services remains responsible for declaration data and its integration with Siscomex.
+
+Shipment Service stores only the association metadata needed to connect a shipment to a customs declaration.
+
+### Association model
+
+The `shipment_customs_declarations` table stores:
+
+- Association identifier
+- Shipment identifier
+- Customs declaration identifier
+- Declaration type
+- Declaration number
+- Creation timestamp
+
+There is deliberately no cross-service foreign key to the Custom Services database.
+
+Each microservice owns its own data and database constraints.
+
+### Customs status-change events
+
+Custom Services publishes customs declaration status-change events through Kafka.
+
+Shipment Service consumes events from:
+
+```text
+customs.declaration.status-changed
+```
+
+The consumer group is:
+
+```text
+shipment-service
+```
+
+The event contains:
+
+| Field | Purpose |
+|---|---|
+| `eventId` | Unique event identifier |
+| `declarationId` | Customs declaration identifier |
+| `declarationNumber` | Declaration number |
+| `declarationType` | Declaration type |
+| `previousStatus` | Previous customs status |
+| `currentStatus` | New customs status |
+| `siscomexStatus` | Original Siscomex status |
+| `siscomexVersion` | Siscomex declaration version |
+| `occurredAt` | Original event occurrence timestamp |
+| `receivedAt` | Timestamp when the event was received |
+
+### Event processing workflow
+
+```text
+             Custom Services
+                    |
+                    v
+                  Kafka
+                    |
+                    v
+       customs.declaration.status-changed
+                    |
+                    v
+         CustomsDeclarationEventListener
+                    |
+                    v
+ ProcessCustomsDeclarationStatusChangedService
+                    |
+                    v
+       Find declaration associations
+                    |
+                    v
+           Find associated shipments
+                    |
+                    v
+          Check external event ID
+                    |
+             +------+------+
+             |             |
+             v             v
+          Duplicate     New event
+             |             |
+             v             v
+           Ignore      Record tracking event
+                           |
+                           v
+                     Persist shipment
+```
+
+For each association matching the declaration identifier, the application:
+
+1. Retrieves the associated shipment.
+2. Builds a tracking-event description from the customs status transition.
+3. Uses the event identifier as the external event identifier.
+4. Checks whether that customs event has already been recorded.
+5. Persists the shipment only when a new event is added.
+
+Customs events are recorded with the `CUSTOMS` source and `CUSTOMS_CLEARANCE` event type.
+
+The customs event creates a tracking-history entry. It does not independently invoke the shipment lifecycle transition operation or change the shipment's current status.
+
+### Duplicate event handling
+
+The shipment domain method:
+
+```java
+recordCustomsDeclarationStatusChange(
+    String description,
+    String externalEventId,
+    Instant occurredAt
+)
+```
+
+checks existing tracking events for a matching external event identifier from the `CUSTOMS` source.
+
+Its return value indicates whether a new tracking event was recorded:
+
+| Return value | Meaning |
+|---|---|
+| `true` | New customs tracking event recorded |
+| `false` | Matching event already exists |
+
+This provides domain-level duplicate detection when the same event is processed again.
+
+The implementation is designed for at-least-once message delivery. It should not be interpreted as an exactly-once processing guarantee.
+
+### Event timestamp handling
+
+The consumer uses the original event occurrence timestamp when it can parse it as an ISO-8601 instant or an ISO-8601 timestamp with an explicit offset.
+
+If the timestamp is missing or cannot be parsed, it falls back to the event's `receivedAt` timestamp.
 
 ## Database
 
@@ -272,7 +499,7 @@ src/main/resources/db/migration/
 
 | Migration | Description |
 |---|---|
-| V1 | Creates carriers, shipments, shipment addresses, and tracking events |
+| V1 | Creates carriers, shipments, shipment addresses and tracking events |
 | V2 | Adds shipment-to-customs-declaration associations and the CUSTOMS tracking-event source |
 | V3 | Changes country-code columns to VARCHAR |
 
@@ -299,25 +526,6 @@ src/main/resources/db/migration/
 
 Hibernate schema generation is configured with `ddl-auto=validate`. Flyway is responsible for applying schema changes.
 
-## Customs Declaration Association
-
-Migration V2 introduces `shipment_customs_declarations`.
-
-The association stores:
-
-- Its own identifier
-- The shipment identifier
-- The customs declaration identifier
-- Declaration type
-- Declaration number
-- Creation timestamp
-
-The declaration identifier references a record owned by `custom-services`.
-
-There is deliberately no cross-service foreign key. Each microservice owns its own data and database constraints.
-
-The association schema is present in the committed repository. The complete application-level association workflow and its HTTP endpoints are not yet represented in this GitHub version.
-
 ## Configuration
 
 The service uses Spring Cloud Config for externalised configuration.
@@ -340,6 +548,10 @@ Important properties:
 | Hibernate DDL mode | `validate` |
 | Flyway | Enabled |
 | Open Session in View | Disabled |
+| Customs Service URL | `http://localhost:8082` |
+| Kafka bootstrap servers | `localhost:29092` |
+| Kafka consumer group | `shipment-service` |
+| Customs event topic | `customs.declaration.status-changed` |
 
 The database settings support environment-variable overrides:
 
@@ -354,6 +566,23 @@ The Eureka URL can be overridden with:
 ```text
 EUREKA_URL
 ```
+
+Kafka authentication uses the configured SCRAM-SHA-512 mechanism and the following environment variables:
+
+```text
+KAFKA_USERNAME
+KAFKA_PASSWORD
+```
+
+Service-to-service OAuth2 client credentials are configured for Custom Services:
+
+```text
+SHIPMENT_SERVICE_CLIENT_SECRET
+```
+
+Sensitive configuration must be supplied through environment variables or an appropriate secrets-management mechanism.
+
+Never commit production credentials, authentication tokens, private keys or database passwords.
 
 ## Running Locally
 
@@ -383,7 +612,7 @@ Inspect service logs:
 docker compose logs -f shipment-service
 ```
 
-The service is exposed on:
+The service is exposed locally on:
 
 ```text
 http://localhost:8081
@@ -442,38 +671,62 @@ cd shipment-service
 ./mvnw test
 ```
 
-The committed tests include domain-level coverage for:
+The test suite includes coverage for:
 
-- Shipment creation after carrier acceptance
-- Initial tracking-event creation
-- Valid shipment status transitions
-- Rejection of invalid transitions
-- Protection against direct tracking-history modification
+### Domain
 
-The Spring Boot application also includes a context-load test.
+- Shipment creation after carrier acceptance.
+- Initial tracking-event creation.
+- Valid shipment status transitions.
+- Rejection of invalid transitions.
+- Protection against direct tracking-history modification.
+- Customs tracking-event recording.
+- Duplicate customs event detection.
+- Handling of different external event identifiers.
+
+### Application
+
+- Customs declaration association.
+- Customs declaration status-change processing.
+- Repeated event processing.
+- Avoiding unnecessary shipment persistence for duplicate events.
+
+### Messaging
+
+- Customs event payload deserialisation.
+- Kafka listener processing.
+- Event-to-shipment association lookup.
+
+The current idempotency tests verify domain-level duplicate detection and repeated processing behaviour. They do not establish exactly-once delivery or database-level protection against every possible concurrent processing race.
 
 ## Current Implementation Scope
 
-The committed implementation provides:
+Implemented:
 
-- Shipment registration
-- Shipment retrieval by tracking number
-- Shipment aggregate and lifecycle rules
-- Tracking-event domain model
-- PostgreSQL persistence
-- Flyway schema migrations
-- Eureka client integration
-- Spring Cloud Config integration
-- Shipment-side customs association schema
+- [x] Shipment registration.
+- [x] Shipment retrieval by tracking number.
+- [x] Shipment aggregate and lifecycle rules.
+- [x] Tracking-event domain model.
+- [x] PostgreSQL persistence.
+- [x] Flyway schema migrations.
+- [x] Eureka client integration.
+- [x] Spring Cloud Config integration.
+- [x] Customs declaration association.
+- [x] Customs declaration lookup through Custom Services.
+- [x] Customs associations included in shipment retrieval.
+- [x] Kafka customs status-change consumer.
+- [x] Customs tracking-event creation.
+- [x] Domain-level duplicate customs event detection.
+- [x] Shipment Service unit tests.
 
-The following capabilities are not yet exposed as completed HTTP workflows in this version:
+Not yet implemented as dedicated HTTP workflows:
 
-- Shipment status update endpoint
-- Tracking-event query endpoint
-- Carrier management API
-- Complete customs declaration association API
-- Carrier tracking-provider integrations
-- Shipment event publishing and consumption
+- [ ] Shipment status update endpoint.
+- [ ] Dedicated tracking-event query endpoint.
+- [ ] Carrier management API.
+- [ ] Carrier tracking-provider integrations.
+- [ ] Shipment event publishing.
+- [ ] Public API for customs association management beyond creation and shipment retrieval.
 
 ## Related Services
 
@@ -488,3 +741,4 @@ The following capabilities are not yet exposed as completed HTTP workflows in th
 ## Repository
 
 [Logistics Platform](https://github.com/ffakira/logistics-platform)
+
