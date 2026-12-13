@@ -31,15 +31,11 @@ import org.springframework.boot.test.context.SpringBootTest;
         "siscomex.role-type=IMPEXP",
         "siscomex.client-id=test-client",
         "siscomex.client-secret=test-secret",
-        "siscomex.webhook.secret=test-secret",
-
-        "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://localhost:8180/realms/logistics",
-        "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://localhost:8180/realms/logistics/protocol/openid-connect/certs",
+        "siscomex.webhook.secret=test-secret"
 })
 class CustomServicesApplicationTests {
 
     @Test
     void contextLoads() {
     }
-
 }
