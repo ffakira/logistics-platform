@@ -1,206 +1,202 @@
-name: logistics-platform
+  name: logistics-platform
+  
+  services:
+    postgres:
+      image: postgres:18-alpine
+      container_name: logistics-postgres
+      environment:
+        POSTGRES_DB: logistics
+        POSTGRES_USER: logistics
+        POSTGRES_PASSWORD: logistics
+      ports:
+        - "5432:5432"
+      volumes:
+        - postgres_data:/var/lib/postgresql
+      healthcheck:
+        test: ["CMD-SHELL", "pg_isready -U logistics -d logistics"]
+        interval: 5s
+        timeout: 3s
+        retries: 10
 
-services:
-  postgres:
-    image: postgres:18-alpine
-    container_name: logistics-postgres
-    environment:
-      POSTGRES_DB: logistics
-      POSTGRES_USER: logistics
-      POSTGRES_PASSWORD: logistics
-    ports:
-      - "5432:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U logistics -d logistics"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
+    keycloak-postgres:
+      image: postgres:18-alpine
+      container_name: logistics-keycloak-postgres
+      environment:
+        POSTGRES_DB: keycloak
+        POSTGRES_USER: keycloak
+        POSTGRES_PASSWORD: ${KEYCLOAK_DATABASE_PASSWORD:?Set KEYCLOAK_DATABASE_PASSWORD in .env}
+      volumes:
+        - keycloak_data:/var/lib/postgresql
+      healthcheck:
+        test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
+        interval: 5s
+        timeout: 3s
+        retries: 10
 
-  keycloak-postgres:
-    image: postgres:18-alpine
-    container_name: logistics-keycloak-postgres
-    environment:
-      POSTGRES_DB: keycloak
-      POSTGRES_USER: keycloak
-      POSTGRES_PASSWORD: ${KEYCLOAK_DATABASE_PASSWORD:?Set KEYCLOAK_DATABASE_PASSWORD in .env}
-    volumes:
-      - keycloak_data:/var/lib/postgresql
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
+    keycloak:
+      image: quay.io/keycloak/keycloak:26.7.5
+      container_name: logistics-keycloak
+      command: start-dev --import-realm
+      environment:
+        KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:?Set KEYCLOAK_ADMIN_USERNAME in .env}
+        KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD in .env}
+        KC_DB: postgres
+        KC_DB_URL: jdbc:postgresql://keycloak-postgres:5432/keycloak
+        KC_DB_USERNAME: keycloak
+        KC_DB_PASSWORD: ${KEYCLOAK_DATABASE_PASSWORD:?Set KEYCLOAK_DATABASE_PASSWORD in .env}
+        KC_HTTP_ENABLED: "true"
+        KC_HEALTH_ENABLED: "true"
+        KC_HOSTNAME: http://localhost:8180
+      ports:
+        - "127.0.0.1:8180:8080"
+      volumes:
+        - ./keycloak/realm-import:/opt/keycloak/data/import:ro
+      depends_on:
+        keycloak-postgres:
+          condition: service_healthy
+      restart: unless-stopped
 
-  keycloak:
-    image: quay.io/keycloak/keycloak:26.7.5
-    container_name: logistics-keycloak
-    command: start-dev --import-realm
-    environment:
-      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:?Set KEYCLOAK_ADMIN_USERNAME in .env}
-      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD in .env}
-      KC_DB: postgres
-      KC_DB_URL: jdbc:postgresql://keycloak-postgres:5432/keycloak
-      KC_DB_USERNAME: keycloak
-      KC_DB_PASSWORD: ${KEYCLOAK_DATABASE_PASSWORD:?Set KEYCLOAK_DATABASE_PASSWORD in .env}
-      KC_HTTP_ENABLED: "true"
-      KC_HEALTH_ENABLED: "true"
-      KC_HOSTNAME: http://localhost:8180
-    ports:
-      - "127.0.0.1:8180:8080"
-    volumes:
-      - ./keycloak/realm-import:/opt/keycloak/data/import:ro
-    depends_on:
-      keycloak-postgres:
-        condition: service_healthy
-    restart: unless-stopped
+    kafka:
+      image: apache/kafka:4.1.1
+      container_name: logistics-kafka
+      hostname: kafka
+      ports:
+        - "9092:9092"
+        - "29092:29092"
+      environment:
+        KAFKA_NODE_ID: 1
+        KAFKA_PROCESS_ROLES: broker,controller
+        KAFKA_LISTENERS: INTERNAL://:9092,EXTERNAL://:29092,CONTROLLER://:9093
+        KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://localhost:29092
+        KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+        KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+        KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+        KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+        KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+        KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+        KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+        KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      healthcheck:
+        test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092"]
+        interval: 10s
+        timeout: 10s
+        retries: 15
+        start_period: 20s
 
-  kafka:
-    image: apache/kafka:4.1.1
-    container_name: logistics-kafka
-    hostname: kafka
-    ports:
-      - "9092:9092"
-      - "29092:29092"
-    environment:
-      KAFKA_NODE_ID: 1
-      KAFKA_PROCESS_ROLES: broker,controller
-      KAFKA_LISTENERS: INTERNAL://:9092,EXTERNAL://:29092,CONTROLLER://:9093
-      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://localhost:29092
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
-      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
-      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
-      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
-      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
-      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
-      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
-      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
-    healthcheck:
-      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092"]
-      interval: 10s
-      timeout: 10s
-      retries: 15
-      start_period: 20s
+    discovery-server:
+      build:
+        context: .
+        dockerfile: Dockerfile
+        args:
+          SERVICE: discovery-server
+      container_name: discovery-server
+      ports:
+        - "8761:8761"
+      healthcheck:
+        test: ["CMD-SHELL", "curl -fsS http://localhost:8761/actuator/health || exit 1"]
+        interval: 10s
+        timeout: 5s
+        retries: 15
+        start_period: 30s
 
-  discovery-server:
-    build:
-      context: .
-      dockerfile: Dockerfile
-      args:
-        SERVICE: discovery-server
-    container_name: discovery-server
-    ports:
-      - "8761:8761"
-    healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://localhost:8761/actuator/health || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 15
-      start_period: 30s
+    config-server:
+      build:
+        context: .
+        dockerfile: Dockerfile
+        args:
+          SERVICE: config-server
+      container_name: config-server
+      ports:
+        - "8888:8888"
+      environment:
+        SPRING_PROFILES_ACTIVE: native
+        SPRING_CLOUD_CONFIG_SERVER_NATIVE_SEARCH_LOCATIONS: file:/config-repo
+      volumes:
+        - ./config-repo:/config-repo:ro
+      healthcheck:
+        test: ["CMD-SHELL", "curl -fsS http://localhost:8888/actuator/health || exit 1"]
+        interval: 10s
+        timeout: 5s
+        retries: 15
+        start_period: 30s
 
-  config-server:
-    build:
-      context: .
-      dockerfile: Dockerfile
-      args:
-        SERVICE: config-server
-    container_name: config-server
-    ports:
-      - "8888:8888"
-    environment:
-      SPRING_PROFILES_ACTIVE: native
-      SPRING_CLOUD_CONFIG_SERVER_NATIVE_SEARCH_LOCATIONS: file:/config-repo
-    volumes:
-      - ./config-repo:/config-repo:ro
-    healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://localhost:8888/actuator/health || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 15
-      start_period: 30s
+    api-gateway:
+      build:
+        context: .
+        dockerfile: Dockerfile
+        args:
+          SERVICE: api-gateway
+      container_name: api-gateway
+      ports:
+        - "8080:8080"
+      environment:
+        SPRING_CONFIG_IMPORT: optional:configserver:http://config-server:8888
+        EUREKA_URL: http://discovery-server:8761/eureka/
+      depends_on:
+        discovery-server:
+          condition: service_healthy
+        config-server:
+          condition: service_healthy
+      healthcheck:
+        test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health || exit 1"]
+        interval: 10s
+        timeout: 5s
+        retries: 15
+        start_period: 30s
 
-  api-gateway:
-    build:
-      context: .
-      dockerfile: Dockerfile
-      args:
-        SERVICE: api-gateway
-    container_name: api-gateway
-    ports:
-      - "8080:8080"
-    environment:
-      SPRING_CONFIG_IMPORT: optional:configserver:http://config-server:8888
-      EUREKA_URL: http://discovery-server:8761/eureka/
-    depends_on:
-      discovery-server:
-        condition: service_healthy
-      config-server:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 15
-      start_period: 30s
+    shipment-service:
+      build:
+        context: .
+        dockerfile: Dockerfile
+        args:
+          SERVICE: shipment-service
+      container_name: shipment-service
+      environment:
+        SPRING_CONFIG_IMPORT: optional:configserver:http://config-server:8888
+        EUREKA_URL: http://discovery-server:8761/eureka/
+        DATABASE_URL: jdbc:postgresql://postgres:5432/logistics
+        DATABASE_USERNAME: logistics
+        DATABASE_PASSWORD: logistics
+        CUSTOM_SERVICES_BASE_URL: http://custom-services:8082
+        KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      depends_on:
+        discovery-server:
+          condition: service_healthy
+        config-server:
+          condition: service_healthy
+        postgres:
+          condition: service_healthy
+        kafka:
+          condition: service_healthy
 
-  shipment-service:
-    build:
-      context: .
-      dockerfile: Dockerfile
-      args:
-        SERVICE: shipment-service
-    container_name: shipment-service
-    environment:
-      SPRING_CONFIG_IMPORT: optional:configserver:http://config-server:8888
-      EUREKA_URL: http://discovery-server:8761/eureka/
-      DATABASE_URL: jdbc:postgresql://postgres:5432/logistics
-      DATABASE_USERNAME: logistics
-      DATABASE_PASSWORD: logistics
-      CUSTOM_SERVICES_BASE_URL: http://custom-services:8082
-      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-    ports:
-      - "8081:8081"
-    depends_on:
-      discovery-server:
-        condition: service_healthy
-      config-server:
-        condition: service_healthy
-      postgres:
-        condition: service_healthy
-      kafka:
-        condition: service_healthy
+    custom-services:
+      build:
+        context: .
+        dockerfile: Dockerfile
+        args:
+          SERVICE: custom-services
+      container_name: custom-services
+      env_file:
+        - ./custom-services/.env
+      environment:
+        SPRING_CONFIG_IMPORT: optional:configserver:http://config-server:8888
+        EUREKA_URL: http://discovery-server:8761/eureka/
+        KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+        DATABASE_URL: jdbc:postgresql://postgres:5432/logistics
+        DATABASE_USERNAME: logistics
+        DATABASE_PASSWORD: logistics
+        SISCOMEX_BASE_URL: https://val.portalunico.siscomex.gov.br
+        SISCOMEX_ROLE_TYPE: IMPEXP
+      depends_on:
+        discovery-server:
+          condition: service_healthy
+        config-server:
+          condition: service_healthy
+        kafka:
+          condition: service_healthy
+        postgres:
+          condition: service_healthy
 
-  custom-services:
-    build:
-      context: .
-      dockerfile: Dockerfile
-      args:
-        SERVICE: custom-services
-    container_name: custom-services
-    env_file:
-      - ./custom-services/.env
-    environment:
-      SPRING_CONFIG_IMPORT: optional:configserver:http://config-server:8888
-      EUREKA_URL: http://discovery-server:8761/eureka/
-      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-      DATABASE_URL: jdbc:postgresql://postgres:5432/logistics
-      DATABASE_USERNAME: logistics
-      DATABASE_PASSWORD: logistics
-      SISCOMEX_BASE_URL: https://val.portalunico.siscomex.gov.br
-      SISCOMEX_ROLE_TYPE: IMPEXP
-    ports:
-      - "8082:8082"
-    depends_on:
-      discovery-server:
-        condition: service_healthy
-      config-server:
-        condition: service_healthy
-      kafka:
-        condition: service_healthy
-      postgres:
-        condition: service_healthy
-
-volumes:
-  postgres_data:
-  keycloak_data:
+  volumes:
+    postgres_data:
+    keycloak_data:

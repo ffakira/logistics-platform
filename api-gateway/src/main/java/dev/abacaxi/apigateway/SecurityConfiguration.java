@@ -1,3 +1,4 @@
+
 package dev.abacaxi.apigateway;
 
 import java.util.Collection;
@@ -28,6 +29,10 @@ public class SecurityConfiguration {
                 .csrf(ServerHttpSecurity.CsrfSpec::disable)
                 .authorizeExchange(exchanges -> exchanges
                         .pathMatchers("/actuator/health", "/actuator/health/**").permitAll()
+
+                        // Siscomex authenticates webhook requests using its shared secret.
+                        .pathMatchers("/api/webhooks/siscomex/**").permitAll()
+
                         .pathMatchers("/api/admin/**").hasRole("OPERATOR")
                         .anyExchange().authenticated()
                 )
