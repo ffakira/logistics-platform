@@ -1,5 +1,9 @@
 package dev.abacaxi.customservices.application.configuration;
 
+import dev.abacaxi.customservices.application.port.in.GetDuimpItemsModelUseCase;
+import dev.abacaxi.customservices.application.port.in.GetDuimpRegistrationModelUseCase;
+import dev.abacaxi.customservices.application.service.GetDuimpItemsModelService;
+import dev.abacaxi.customservices.application.service.GetDuimpRegistrationModelService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -60,5 +64,19 @@ public class UseCaseConfiguration {
             SiscomexDuimpPort siscomexDuimpPort
     ) {
         return new GetDuimpModelService(siscomexDuimpPort);
+    }
+
+    @Bean
+    GetDuimpItemsModelUseCase getDuimpItemsModelUseCase(
+            SiscomexDuimpPort siscomexDuimpPort
+    ) {
+        return new GetDuimpItemsModelService(siscomexDuimpPort);
+    }
+
+    @Bean
+    GetDuimpRegistrationModelUseCase getDuimpRegistrationModelUseCase(
+            SiscomexDuimpPort siscomexDuimpPort
+    ) {
+        return new GetDuimpRegistrationModelService(siscomexDuimpPort);
     }
 }

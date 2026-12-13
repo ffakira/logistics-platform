@@ -14,6 +14,12 @@ public class SiscomexDuimpClient {
     private static final String MODEL_PATH =
             "/duimp-api/api/ext/modelo/duimp/{numeroDuimp}/{versaoDuimp}";
 
+    private static final String ITEMS_MODEL_PATH =
+            "/duimp-api/api/ext/modelo/duimp/{numeroDuimp}/{versaoDuimp}/itens";
+
+    private static final String REGISTRATION_MODEL_PATH =
+            "/duimp-api/api/ext/modelo/duimp/{numeroDuimp}/{versaoDuimp}/registros";
+
     private final RestClient restClient;
 
     public SiscomexDuimpClient(
@@ -40,6 +46,28 @@ public class SiscomexDuimpClient {
     ) {
         return restClient.get()
                 .uri(MODEL_PATH, numeroDuimp, versaoDuimp)
+                .accept(MediaType.APPLICATION_JSON)
+                .retrieve()
+                .body(String.class);
+    }
+
+    public String getDuimpItemsModel(
+            String numeroDuimp,
+            String versaoDuimp
+    ) {
+        return restClient.get()
+                .uri(ITEMS_MODEL_PATH, numeroDuimp, versaoDuimp)
+                .accept(MediaType.APPLICATION_JSON)
+                .retrieve()
+                .body(String.class);
+    }
+
+    public String getDuimpRegistrationModel(
+            String numeroDuimp,
+            String versaoDuimp
+    ) {
+        return restClient.get()
+                .uri(REGISTRATION_MODEL_PATH, numeroDuimp, versaoDuimp)
                 .accept(MediaType.APPLICATION_JSON)
                 .retrieve()
                 .body(String.class);

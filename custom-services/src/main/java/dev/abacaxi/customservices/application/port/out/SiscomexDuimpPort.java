@@ -12,4 +12,13 @@ public interface SiscomexDuimpPort {
             String version
     );
 
+    String getDuimpItemsModel(
+            String declarationNumber,
+            String version
+    );
+
+    String getDuimpRegistrationModel(
+            String declarationNumber,
+            String version
+    );
 }

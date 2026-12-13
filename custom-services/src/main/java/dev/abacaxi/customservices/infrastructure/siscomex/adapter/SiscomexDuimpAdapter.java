@@ -29,4 +29,20 @@ public class SiscomexDuimpAdapter implements SiscomexDuimpPort {
     ) {
         return client.getDuimpModel(declarationNumber, version);
     }
+
+    @Override
+    public String getDuimpItemsModel(
+            String declarationNumber,
+            String version
+    ) {
+        return client.getDuimpItemsModel(declarationNumber, version);
+    }
+
+    @Override
+    public String getDuimpRegistrationModel(
+            String declarationNumber,
+            String version
+    ) {
+        return client.getDuimpRegistrationModel(declarationNumber, version);
+    }
 }

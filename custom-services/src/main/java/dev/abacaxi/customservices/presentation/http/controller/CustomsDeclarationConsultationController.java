@@ -4,7 +4,9 @@ import java.util.UUID;
 
 import dev.abacaxi.customservices.application.exception.CustomsDeclarationNotFoundException;
 import dev.abacaxi.customservices.application.port.in.ConsultCustomsDeclarationUseCase;
+import dev.abacaxi.customservices.application.port.in.GetDuimpItemsModelUseCase;
 import dev.abacaxi.customservices.application.port.in.GetDuimpModelUseCase;
+import dev.abacaxi.customservices.application.port.in.GetDuimpRegistrationModelUseCase;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -22,13 +24,19 @@ public class CustomsDeclarationConsultationController {
 
     private final ConsultCustomsDeclarationUseCase consultCustomsDeclaration;
     private final GetDuimpModelUseCase getDuimpModel;
+    private final GetDuimpItemsModelUseCase getDuimpItemsModel;
+    private final GetDuimpRegistrationModelUseCase getDuimpRegistrationModel;
 
     public CustomsDeclarationConsultationController(
             ConsultCustomsDeclarationUseCase consultCustomsDeclaration,
-            GetDuimpModelUseCase getDuimpModel
+            GetDuimpModelUseCase getDuimpModel,
+            GetDuimpItemsModelUseCase getDuimpItemsModel,
+            GetDuimpRegistrationModelUseCase getDuimpRegistrationModel
     ) {
         this.consultCustomsDeclaration = consultCustomsDeclaration;
         this.getDuimpModel = getDuimpModel;
+        this.getDuimpItemsModel = getDuimpItemsModel;
+        this.getDuimpRegistrationModel = getDuimpRegistrationModel;
     }
 
     @GetMapping("/{id}/consult")
@@ -49,6 +57,30 @@ public class CustomsDeclarationConsultationController {
             @RequestParam String version
     ) {
         String response = getDuimpModel.getModel(number, version);
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(response);
+    }
+
+    @GetMapping("/siscomex/model/items")
+    public ResponseEntity<String> getItemsModel(
+            @RequestParam String number,
+            @RequestParam String version
+    ) {
+        String response = getDuimpItemsModel.getModel(number, version);
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(response);
+    }
+
+    @GetMapping("/siscomex/model/registration")
+    public ResponseEntity<String> getRegistrationModel(
+            @RequestParam String number,
+            @RequestParam String version
+    ) {
+        String response = getDuimpRegistrationModel.getModel(number, version);
 
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_JSON)
