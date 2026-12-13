@@ -159,6 +159,7 @@
         DATABASE_PASSWORD: logistics
         CUSTOM_SERVICES_BASE_URL: http://custom-services:8082
         KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+        SHIPMENT_SERVICE_CLIENT_SECRET: ${SHIPMENT_SERVICE_CLIENT_SECRET:?Set SHIPMENT_SERVICE_CLIENT_SECRET in root .env}
       depends_on:
         discovery-server:
           condition: service_healthy

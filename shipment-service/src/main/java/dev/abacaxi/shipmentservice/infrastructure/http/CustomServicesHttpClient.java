@@ -11,6 +11,9 @@ import dev.abacaxi.shipmentservice.application.port.CustomsDeclarationLookup;
 import dev.abacaxi.shipmentservice.application.service.CustomsDeclarationNotFoundException;
 import dev.abacaxi.shipmentservice.application.service.CustomsServiceUnavailableException;
 
+import static org.springframework.security.oauth2.client.web.client.RequestAttributeClientRegistrationIdResolver.clientRegistrationId;
+import static org.springframework.security.oauth2.client.web.client.RequestAttributePrincipalResolver.principal;
+
 @Component
 public class CustomServicesHttpClient implements CustomsDeclarationLookup {
 
@@ -25,6 +28,8 @@ public class CustomServicesHttpClient implements CustomsDeclarationLookup {
         try {
             CustomsDeclarationResponse response = restClient.get()
                     .uri("/api/customs-declarations/{id}", declarationId)
+                    .attributes(clientRegistrationId("custom-services"))
+                    .attributes(principal("shipment-service"))
                     .retrieve()
                     .body(CustomsDeclarationResponse.class);
 

@@ -11,6 +11,7 @@ import dev.abacaxi.customservices.application.port.out.SiscomexDuimpPort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -22,6 +23,7 @@ import org.springframework.web.client.HttpStatusCodeException;
 
 @RestController
 @RequestMapping("/api/customs-declarations")
+@PreAuthorize("@serviceAuthorization.isUser(authentication)")
 public class CustomsDeclarationConsultationController {
 
     private final ConsultCustomsDeclarationUseCase consultCustomsDeclaration;
