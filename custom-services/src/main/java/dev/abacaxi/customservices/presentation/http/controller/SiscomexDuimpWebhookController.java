@@ -3,23 +3,19 @@ package dev.abacaxi.customservices.presentation.http.controller;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 
-import dev.abacaxi.customservices.application.model.StatusNotificationResult;
-import dev.abacaxi.customservices.application.port.in.ReceiveDuimpStatusNotificationUseCase;
-import dev.abacaxi.customservices.domain.exception.InvalidDeclarationTransitionException;
-import dev.abacaxi.customservices.infrastructure.siscomex.configuration.SiscomexWebhookProperties;
-import dev.abacaxi.customservices.presentation.http.dto.request.DuimpStatusNotificationRequest;
-
-import jakarta.validation.Valid;
-
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.util.StringUtils;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import tools.jackson.databind.json.JsonMapper;
+
+import dev.abacaxi.customservices.application.port.in.ReceiveSiscomexWebhookNotificationUseCase;
+import dev.abacaxi.customservices.infrastructure.siscomex.configuration.SiscomexWebhookProperties;
 
 @RestController
 @RequestMapping("/api/webhooks/siscomex")
@@ -27,15 +23,18 @@ public class SiscomexDuimpWebhookController {
 
     private static final String EXPECTED_EVENT_TYPE = "dimp-situacao-import";
 
-    private final ReceiveDuimpStatusNotificationUseCase receiveNotification;
+    private final ReceiveSiscomexWebhookNotificationUseCase receiveNotification;
     private final SiscomexWebhookProperties properties;
+    private final JsonMapper jsonMapper;
 
     public SiscomexDuimpWebhookController(
-            ReceiveDuimpStatusNotificationUseCase receiveNotification,
-            SiscomexWebhookProperties properties
+            ReceiveSiscomexWebhookNotificationUseCase receiveNotification,
+            SiscomexWebhookProperties properties,
+            JsonMapper jsonMapper
     ) {
         this.receiveNotification = receiveNotification;
         this.properties = properties;
+        this.jsonMapper = jsonMapper;
     }
 
     @PostMapping("/duimp")
@@ -46,8 +45,8 @@ public class SiscomexDuimpWebhookController {
             @RequestHeader(name = "secret", required = false)
             String secret,
 
-            @Valid @RequestBody
-            DuimpStatusNotificationRequest request
+            @RequestBody
+            String payload
     ) {
         if (!StringUtils.hasText(properties.secret())) {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
@@ -64,19 +63,20 @@ public class SiscomexDuimpWebhookController {
                     .body("Unsupported Siscomex event type");
         }
 
-        StatusNotificationResult result = receiveNotification.receive(
-                request.identificacao().numero(),
-                request.identificacao().versao(),
-                request.situacaoDuimp(),
-                request.dataEvento()
-        );
-
-        if (result == StatusNotificationResult.DECLARATION_NOT_FOUND) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                    .body(result.name());
+        try {
+            if (!jsonMapper.readTree(payload).isObject()) {
+                return ResponseEntity.badRequest()
+                        .body("Webhook payload must be a JSON object");
+            }
+        } catch (Exception exception) {
+            return ResponseEntity.badRequest()
+                    .body("Invalid JSON payload");
         }
 
-        return ResponseEntity.accepted().body(result.name());
+        boolean accepted = receiveNotification.receive(eventType, payload);
+
+        return ResponseEntity.accepted()
+                .body(accepted ? "QUEUED" : "DUPLICATE");
     }
 
     private boolean isValidSecret(String suppliedSecret) {
@@ -89,13 +89,4 @@ public class SiscomexDuimpWebhookController {
 
         return MessageDigest.isEqual(expected, supplied);
     }
-
-    @ExceptionHandler(InvalidDeclarationTransitionException.class)
-    public ResponseEntity<String> handleInvalidTransition(
-            InvalidDeclarationTransitionException exception
-    ) {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(exception.getMessage());
-    }
-
 }

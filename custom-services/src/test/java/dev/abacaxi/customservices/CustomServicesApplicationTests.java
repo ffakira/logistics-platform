@@ -12,6 +12,7 @@ import org.springframework.boot.test.context.SpringBootTest;
         // Customs events
         "customs.events.topic=customs.declaration.status-changed",
         "customs.events.outbox-poll-interval=1000",
+        "customs.events.siscomex-notifications-topic=customs.siscomex.duimp.notifications",
 
         // Database
         "spring.jpa.hibernate.ddl-auto=validate",

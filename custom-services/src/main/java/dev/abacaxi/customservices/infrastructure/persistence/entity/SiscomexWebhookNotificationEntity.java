@@ -1,0 +1,86 @@
+package dev.abacaxi.customservices.infrastructure.persistence.entity;
+
+import java.time.Instant;
+import java.util.UUID;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+@Entity
+@Table(name = "siscomex_webhook_notifications", schema = "customs")
+public class SiscomexWebhookNotificationEntity {
+
+    @Id
+    private UUID id;
+
+    @Column(name = "event_type", nullable = false, length = 100)
+    private String eventType;
+
+    @Column(name = "event_hash", nullable = false, length = 64, unique = true)
+    private String eventHash;
+
+    @Column(nullable = false, columnDefinition = "TEXT")
+    private String payload;
+
+    @Column(nullable = false, length = 20)
+    private String status;
+
+    @Column(name = "received_at", nullable = false)
+    private Instant receivedAt;
+
+    @Column(name = "processed_at")
+    private Instant processedAt;
+
+    protected SiscomexWebhookNotificationEntity() {
+    }
+
+    public SiscomexWebhookNotificationEntity(
+            UUID id,
+            String eventType,
+            String eventHash,
+            String payload,
+            Instant receivedAt
+    ) {
+        this.id = id;
+        this.eventType = eventType;
+        this.eventHash = eventHash;
+        this.payload = payload;
+        this.status = "RECEIVED";
+        this.receivedAt = receivedAt;
+    }
+
+    public UUID getId() {
+        return id;
+    }
+
+    public String getEventType() {
+        return eventType;
+    }
+
+    public String getEventHash() {
+        return eventHash;
+    }
+
+    public String getPayload() {
+        return payload;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
+    public Instant getReceivedAt() {
+        return receivedAt;
+    }
+
+    public Instant getProcessedAt() {
+        return processedAt;
+    }
+
+    public void markProcessed() {
+        this.status = "PROCESSED";
+        this.processedAt = Instant.now();
+    }
+}

@@ -7,12 +7,14 @@ import dev.abacaxi.customservices.application.port.in.ConsultCustomsDeclarationU
 import dev.abacaxi.customservices.application.port.in.GetDuimpItemsModelUseCase;
 import dev.abacaxi.customservices.application.port.in.GetDuimpModelUseCase;
 import dev.abacaxi.customservices.application.port.in.GetDuimpRegistrationModelUseCase;
+import dev.abacaxi.customservices.application.port.out.SiscomexDuimpPort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -26,17 +28,20 @@ public class CustomsDeclarationConsultationController {
     private final GetDuimpModelUseCase getDuimpModel;
     private final GetDuimpItemsModelUseCase getDuimpItemsModel;
     private final GetDuimpRegistrationModelUseCase getDuimpRegistrationModel;
+    private final SiscomexDuimpPort siscomexDuimpPort;
 
     public CustomsDeclarationConsultationController(
             ConsultCustomsDeclarationUseCase consultCustomsDeclaration,
             GetDuimpModelUseCase getDuimpModel,
             GetDuimpItemsModelUseCase getDuimpItemsModel,
-            GetDuimpRegistrationModelUseCase getDuimpRegistrationModel
+            GetDuimpRegistrationModelUseCase getDuimpRegistrationModel,
+            SiscomexDuimpPort siscomexDuimpPort
     ) {
         this.consultCustomsDeclaration = consultCustomsDeclaration;
         this.getDuimpModel = getDuimpModel;
         this.getDuimpItemsModel = getDuimpItemsModel;
         this.getDuimpRegistrationModel = getDuimpRegistrationModel;
+        this.siscomexDuimpPort = siscomexDuimpPort;
     }
 
     @GetMapping("/{id}/consult")
@@ -83,6 +88,30 @@ public class CustomsDeclarationConsultationController {
         String response = getDuimpRegistrationModel.getModel(number, version);
 
         return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(response);
+    }
+
+    @PostMapping("/siscomex/{number}/{version}/diagnostics")
+    public ResponseEntity<String> requestDiagnostic(
+            @PathVariable String number,
+            @PathVariable String version
+    ) {
+        String response = siscomexDuimpPort.getDiagnostic(number, version);
+
+        return ResponseEntity.accepted()
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(response);
+    }
+
+    @GetMapping("/siscomex/{number}/{version}/diagnostics")
+    public ResponseEntity<String> getDianostic(
+            @PathVariable String number,
+            @PathVariable String version
+    ) {
+        String response = siscomexDuimpPort.getDiagnostic(number, version);
+
+        return ResponseEntity.accepted()
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(response);
     }

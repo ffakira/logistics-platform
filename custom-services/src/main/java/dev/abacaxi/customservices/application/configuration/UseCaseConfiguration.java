@@ -2,8 +2,13 @@ package dev.abacaxi.customservices.application.configuration;
 
 import dev.abacaxi.customservices.application.port.in.GetDuimpItemsModelUseCase;
 import dev.abacaxi.customservices.application.port.in.GetDuimpRegistrationModelUseCase;
+import dev.abacaxi.customservices.application.port.in.ReceiveSiscomexWebhookNotificationUseCase;
 import dev.abacaxi.customservices.application.service.GetDuimpItemsModelService;
 import dev.abacaxi.customservices.application.service.GetDuimpRegistrationModelService;
+import dev.abacaxi.customservices.application.service.ReceiveSiscomexWebhookNotificationService;
+import dev.abacaxi.customservices.infrastructure.persistence.repository.SpringDataOutboxEventRepository;
+import dev.abacaxi.customservices.infrastructure.persistence.repository.SpringDataSiscomexWebhookNotificationRepository;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -20,6 +25,7 @@ import dev.abacaxi.customservices.application.service.ConsultCustomsDeclarationS
 import dev.abacaxi.customservices.application.service.ReceiveDuimpStatusNotificationService;
 import dev.abacaxi.customservices.application.service.RegisterCustomsDeclarationService;
 import dev.abacaxi.customservices.infrastructure.siscomex.mapper.SiscomexDuimpStatusMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 @Configuration
 public class UseCaseConfiguration {
@@ -78,5 +84,20 @@ public class UseCaseConfiguration {
             SiscomexDuimpPort siscomexDuimpPort
     ) {
         return new GetDuimpRegistrationModelService(siscomexDuimpPort);
+    }
+
+    @Bean
+    ReceiveSiscomexWebhookNotificationUseCase receiveSiscomexWebhookNotificationUseCase(
+            SpringDataSiscomexWebhookNotificationRepository inboxRepository,
+            SpringDataOutboxEventRepository outboxRepository,
+            JsonMapper jsonMapper,
+            @Value("${customs.events.siscomex-notifications-topic}") String topic
+    ) {
+        return new ReceiveSiscomexWebhookNotificationService(
+                inboxRepository,
+                outboxRepository,
+                jsonMapper,
+                topic
+        );
     }
 }

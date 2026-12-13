@@ -21,4 +21,20 @@ public interface SiscomexDuimpPort {
             String declarationNumber,
             String version
     );
+
+    String requestDiagnostic(
+            String declarationNumber,
+            String version
+    );
+
+    String getDiagnostic(
+            String declarationNumber,
+            String version
+    );
+
+    String requestRegistration(
+            String declarationNumber,
+            String version,
+            String requestBody
+    );
 }

@@ -1,3 +1,4 @@
+
 package dev.abacaxi.customservices.infrastructure.siscomex.adapter;
 
 import org.springframework.stereotype.Component;
@@ -44,5 +45,34 @@ public class SiscomexDuimpAdapter implements SiscomexDuimpPort {
             String version
     ) {
         return client.getDuimpRegistrationModel(declarationNumber, version);
+    }
+
+    @Override
+    public String requestDiagnostic(
+            String declarationNumber,
+            String version
+    ) {
+        return client.requestDiagnostic(declarationNumber, version);
+    }
+
+    @Override
+    public String getDiagnostic(
+            String declarationNumber,
+            String version
+    ) {
+        return client.getDiagnostic(declarationNumber, version);
+    }
+
+    @Override
+    public String requestRegistration(
+            String declarationNumber,
+            String version,
+            String requestBody
+    ) {
+        return client.requestRegistration(
+                declarationNumber,
+                version,
+                requestBody
+        );
     }
 }
