@@ -50,7 +50,7 @@ public class SiscomexNotificationConsumer {
             UUID notificationId = queued.notificationId();
 
             SiscomexWebhookNotificationEntity notification =
-                    repository.findById(notificationId)
+                    repository.findByIdForUpdate(notificationId)
                             .orElseThrow(() -> new IllegalStateException(
                                     "Siscomex notification not found: " + notificationId
                             ));

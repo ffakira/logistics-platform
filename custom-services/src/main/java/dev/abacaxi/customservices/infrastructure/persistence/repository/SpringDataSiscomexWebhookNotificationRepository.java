@@ -1,9 +1,13 @@
 package dev.abacaxi.customservices.infrastructure.persistence.repository;
 
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 
+import jakarta.persistence.LockModeType;
+
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -12,6 +16,16 @@ import dev.abacaxi.customservices.infrastructure.persistence.entity.SiscomexWebh
 
 public interface SpringDataSiscomexWebhookNotificationRepository
         extends JpaRepository<SiscomexWebhookNotificationEntity, UUID> {
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            SELECT notification
+            FROM SiscomexWebhookNotificationEntity notification
+            WHERE notification.id = :id
+            """)
+    Optional<SiscomexWebhookNotificationEntity> findByIdForUpdate(
+            @Param("id") UUID id
+    );
 
     @Modifying
     @Query(value = """

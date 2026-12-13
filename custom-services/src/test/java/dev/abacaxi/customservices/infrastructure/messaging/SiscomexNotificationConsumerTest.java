@@ -69,7 +69,7 @@ class SiscomexNotificationConsumerTest {
         SiscomexWebhookNotificationEntity notification = createNotification();
         notification.markProcessed();
 
-        when(repository.findById(notificationId))
+        when(repository.findByIdForUpdate(notificationId))
                 .thenReturn(Optional.of(notification));
 
         consumer.consume(createMessage());
@@ -94,7 +94,7 @@ class SiscomexNotificationConsumerTest {
     void shouldProcessReceivedNotificationAndMarkItAsProcessed() {
         SiscomexWebhookNotificationEntity notification = createNotification();
 
-        when(repository.findById(notificationId))
+        when(repository.findByIdForUpdate(notificationId))
                 .thenReturn(Optional.of(notification));
 
         when(receiveStatusNotification.receive(
@@ -123,7 +123,7 @@ class SiscomexNotificationConsumerTest {
 
     @Test
     void shouldFailWhenNotificationDoesNotExist() {
-        when(repository.findById(notificationId))
+        when(repository.findByIdForUpdate(notificationId))
                 .thenReturn(Optional.empty());
 
         assertThrows(

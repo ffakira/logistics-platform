@@ -6,13 +6,23 @@ ARG SERVICE
 
 WORKDIR /workspace
 
-COPY ${SERVICE}/pom.xml ./pom.xml
-COPY ${SERVICE}/mvnw ./mvnw
-COPY ${SERVICE}/.mvn/ ./.mvn/
-COPY ${SERVICE}/src/ ./src/
+# Root Maven reactor and wrapper
+COPY pom.xml ./pom.xml
+COPY mvnw ./mvnw
+COPY .mvn/ ./.mvn/
+
+# All module POMs are needed for reactor model resolution
+COPY api-gateway/pom.xml ./api-gateway/pom.xml
+COPY config-server/pom.xml ./config-server/pom.xml
+COPY custom-services/pom.xml ./custom-services/pom.xml
+COPY discovery-server/pom.xml ./discovery-server/pom.xml
+COPY shipment-service/pom.xml ./shipment-service/pom.xml
+
+# Only copy the source code for the requested service
+COPY ${SERVICE}/src/ ./${SERVICE}/src/
 
 RUN chmod +x ./mvnw \
-    && ./mvnw -B -DskipTests package
+    && ./mvnw -B -ntp -pl "${SERVICE}" -am -DskipTests package
 
 FROM eclipse-temurin:25-jre
 
@@ -23,7 +33,9 @@ RUN apt-get update \
 
 WORKDIR /app
 
-COPY --from=build --chown=app:app /workspace/target/*.jar app.jar
+ARG SERVICE
+
+COPY --from=build --chown=app:app /workspace/${SERVICE}/target/*.jar app.jar
 
 USER app
 
