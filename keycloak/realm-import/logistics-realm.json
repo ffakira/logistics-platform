@@ -1,0 +1,17 @@
+{
+  "realm": "logistics",
+  "enabled": true,
+  "displayName": "Logistics Platform",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "roles": {
+    "realm": [
+      {
+        "name": "OPERATOR",
+        "description": "Can access administrative logistics operations"
+      }
+    ]
+  }
+}
