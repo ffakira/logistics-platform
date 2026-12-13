@@ -7,4 +7,9 @@ public interface SiscomexDuimpPort {
             String version
     );
 
+    String getDuimpModel(
+            String declarationNumber,
+            String version
+    );
+
 }

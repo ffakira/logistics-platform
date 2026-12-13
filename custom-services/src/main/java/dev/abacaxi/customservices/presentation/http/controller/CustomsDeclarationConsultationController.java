@@ -4,6 +4,7 @@ import java.util.UUID;
 
 import dev.abacaxi.customservices.application.exception.CustomsDeclarationNotFoundException;
 import dev.abacaxi.customservices.application.port.in.ConsultCustomsDeclarationUseCase;
+import dev.abacaxi.customservices.application.port.in.GetDuimpModelUseCase;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -20,11 +21,14 @@ import org.springframework.web.client.HttpStatusCodeException;
 public class CustomsDeclarationConsultationController {
 
     private final ConsultCustomsDeclarationUseCase consultCustomsDeclaration;
+    private final GetDuimpModelUseCase getDuimpModel;
 
     public CustomsDeclarationConsultationController(
-            ConsultCustomsDeclarationUseCase consultCustomsDeclaration
+            ConsultCustomsDeclarationUseCase consultCustomsDeclaration,
+            GetDuimpModelUseCase getDuimpModel
     ) {
         this.consultCustomsDeclaration = consultCustomsDeclaration;
+        this.getDuimpModel = getDuimpModel;
     }
 
     @GetMapping("/{id}/consult")
@@ -33,6 +37,18 @@ public class CustomsDeclarationConsultationController {
             @RequestParam String version
     ) {
         String response = consultCustomsDeclaration.consult(id, version);
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(response);
+    }
+
+    @GetMapping("/siscomex/model")
+    public ResponseEntity<String> getModel(
+            @RequestParam String number,
+            @RequestParam String version
+    ) {
+        String response = getDuimpModel.getModel(number, version);
 
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_JSON)
@@ -59,9 +75,12 @@ public class CustomsDeclarationConsultationController {
     public ResponseEntity<String> handleSiscomexError(
             HttpStatusCodeException exception
     ) {
+        MediaType contentType = exception.getResponseHeaders() != null
+                ? exception.getResponseHeaders().getContentType()
+                : null;
+
         return ResponseEntity.status(exception.getStatusCode())
-                .contentType(MediaType.APPLICATION_JSON)
+                .contentType(contentType != null ? contentType : MediaType.TEXT_PLAIN)
                 .body(exception.getResponseBodyAsString());
     }
-
 }

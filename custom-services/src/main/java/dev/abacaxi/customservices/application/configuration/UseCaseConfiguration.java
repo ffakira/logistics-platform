@@ -6,6 +6,8 @@ import org.springframework.context.annotation.Configuration;
 import dev.abacaxi.customservices.application.port.in.ConsultCustomsDeclarationUseCase;
 import dev.abacaxi.customservices.application.port.in.ReceiveDuimpStatusNotificationUseCase;
 import dev.abacaxi.customservices.application.port.in.RegisterCustomsDeclarationUseCase;
+import dev.abacaxi.customservices.application.port.in.GetDuimpModelUseCase;
+import dev.abacaxi.customservices.application.service.GetDuimpModelService;
 import dev.abacaxi.customservices.application.port.out.CustomsDeclarationConsultationRepository;
 import dev.abacaxi.customservices.application.port.out.CustomsDeclarationEventPublisher;
 import dev.abacaxi.customservices.application.port.out.CustomsDeclarationRepository;
@@ -53,4 +55,10 @@ public class UseCaseConfiguration {
         );
     }
 
+    @Bean
+    GetDuimpModelUseCase getDuimpModelUseCase(
+            SiscomexDuimpPort siscomexDuimpPort
+    ) {
+        return new GetDuimpModelService(siscomexDuimpPort);
+    }
 }
