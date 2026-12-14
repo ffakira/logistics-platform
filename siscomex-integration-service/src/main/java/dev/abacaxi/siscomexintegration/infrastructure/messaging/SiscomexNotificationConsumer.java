@@ -2,7 +2,12 @@ package dev.abacaxi.siscomexintegration.infrastructure.messaging;
 
 import java.util.UUID;
 
+import dev.abacaxi.siscomexintegration.application.event.SiscomexNotificationQueued;
+import dev.abacaxi.siscomexintegration.application.model.StatusNotificationResult;
+import dev.abacaxi.siscomexintegration.application.port.in.ReceiveDuimpStatusNotificationUseCase;
 import dev.abacaxi.siscomexintegration.domain.model.SiscomexWebhookNotificationStatus;
+import dev.abacaxi.siscomexintegration.infrastructure.persistence.entity.SiscomexWebhookNotificationEntity;
+import dev.abacaxi.siscomexintegration.infrastructure.persistence.repository.SpringDataSiscomexWebhookNotificationRepository;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -10,12 +15,6 @@ import org.springframework.util.StringUtils;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
-
-import dev.abacaxi.siscomexintegration.application.event.SiscomexNotificationQueued;
-import dev.abacaxi.siscomexintegration.application.model.StatusNotificationResult;
-import dev.abacaxi.siscomexintegration.application.port.in.ReceiveDuimpStatusNotificationUseCase;
-import dev.abacaxi.siscomexintegration.infrastructure.persistence.entity.SiscomexWebhookNotificationEntity;
-import dev.abacaxi.siscomexintegration.infrastructure.persistence.repository.SpringDataSiscomexWebhookNotificationRepository;
 
 @Component
 public class SiscomexNotificationConsumer {

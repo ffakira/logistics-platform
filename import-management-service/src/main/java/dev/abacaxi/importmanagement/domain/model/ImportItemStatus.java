@@ -6,5 +6,8 @@ package dev.abacaxi.importmanagement.domain.model;
 public enum ImportItemStatus {
     RECEIVED,
     VALID,
-    INVALID
+    INVALID,
+    REGISTERING,
+    REGISTERED,
+    REGISTRATION_FAILED
 }

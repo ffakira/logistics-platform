@@ -1,6 +1,5 @@
 package dev.abacaxi.importmanagement.domain.model;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -11,7 +10,8 @@ import java.util.UUID;
  * Represents one row imported from the original spreadsheet.
  *
  * Each item retains its source row number and original cell values so that
- * validation errors can be traced back to the uploaded document.
+ * validation and registration failures can be traced back to the uploaded
+ * document.
  */
 public final class ImportItem {
 
@@ -22,6 +22,7 @@ public final class ImportItem {
 
     private ImportItemStatus status;
     private List<ImportValidationError> validationErrors;
+    private ImportRegistrationError registrationError;
 
     private ImportItem(
             UUID id,
@@ -103,6 +104,70 @@ public final class ImportItem {
                 : ImportItemStatus.INVALID;
     }
 
+    /**
+     * Starts registration of an item that passed validation.
+     */
+    public void startRegistration() {
+        if (status != ImportItemStatus.VALID) {
+            throw new IllegalStateException(
+                    "Only valid items can start registration"
+            );
+        }
+
+        this.registrationError = null;
+        this.status = ImportItemStatus.REGISTERING;
+    }
+
+    /**
+     * Records successful registration of this item.
+     */
+    public void completeRegistration() {
+        if (status != ImportItemStatus.REGISTERING) {
+            throw new IllegalStateException(
+                    "Only registering items can complete registration"
+            );
+        }
+
+        this.registrationError = null;
+        this.status = ImportItemStatus.REGISTERED;
+    }
+
+    /**
+     * Records a registration failure for this item.
+     *
+     * @param error details returned by the registration process
+     */
+    public void failRegistration(ImportRegistrationError error) {
+        if (status != ImportItemStatus.REGISTERING) {
+            throw new IllegalStateException(
+                    "Only registering items can fail registration"
+            );
+        }
+
+        if (error == null) {
+            throw new IllegalArgumentException(
+                    "Registration error details are required"
+            );
+        }
+
+        this.registrationError = error;
+        this.status = ImportItemStatus.REGISTRATION_FAILED;
+    }
+
+    /**
+     * Moves a failed registration back into progress for an explicit retry.
+     */
+    public void retryRegistration() {
+        if (status != ImportItemStatus.REGISTRATION_FAILED) {
+            throw new IllegalStateException(
+                    "Only items with failed registration can be retried"
+            );
+        }
+
+        this.registrationError = null;
+        this.status = ImportItemStatus.REGISTERING;
+    }
+
     public UUID getId() {
         return id;
     }
@@ -125,5 +190,9 @@ public final class ImportItem {
 
     public List<ImportValidationError> getValidationErrors() {
         return validationErrors;
+    }
+
+    public ImportRegistrationError getRegistrationError() {
+        return registrationError;
     }
 }

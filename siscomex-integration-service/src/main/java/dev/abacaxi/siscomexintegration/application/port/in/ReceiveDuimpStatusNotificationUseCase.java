@@ -10,5 +10,4 @@ public interface ReceiveDuimpStatusNotificationUseCase {
             String siscomexStatus,
             String occurredAt
     );
-
 }

@@ -5,5 +5,4 @@ import dev.abacaxi.siscomexintegration.application.event.CustomsDeclarationStatu
 public interface CustomsDeclarationEventPublisher {
 
     void publish(CustomsDeclarationStatusChanged event);
-
 }

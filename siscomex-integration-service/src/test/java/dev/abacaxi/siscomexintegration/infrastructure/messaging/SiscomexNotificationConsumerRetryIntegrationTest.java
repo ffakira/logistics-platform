@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -184,10 +185,10 @@ class SiscomexNotificationConsumerRetryIntegrationTest {
         );
 
         verify(receiveStatusNotification, times(2)).receive(
-                "TEST-DUIMP-001",
-                "0000",
-                "REGISTRADA_AGUARDANDO_CANAL",
-                "2026-12-13T14:00:00Z"
+                eq("TEST-DUIMP-001"),
+                eq("0000"),
+                eq("REGISTRADA_AGUARDANDO_CANAL"),
+                eq("2026-12-13T14:00:00Z")
         );
     }
 

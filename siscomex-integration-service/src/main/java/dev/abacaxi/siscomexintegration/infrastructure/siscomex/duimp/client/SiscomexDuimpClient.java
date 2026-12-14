@@ -5,8 +5,24 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
+/**
+ * HTTP client for the Siscomex DUIMP API using the IMPEXP role.
+ *
+ * <p>Official API specification:
+ * <a href="https://docs.portalunico.siscomex.gov.br/api/dimp/intervenientes-privados.json">
+ * Siscomex IMPEXP Swagger JSON
+ * </a>
+ *
+ * <p>API base path: {@code /duimp-api/api/ext}.
+ *
+ * <p>Authentication is supplied by the configured authenticated
+ * {@link RestClient}.
+ */
 @Component
 public class SiscomexDuimpClient {
+
+    private static final String DRAFT_CREATION_PATH =
+            "/duimp-api/api/ext/duimp";
 
     private static final String CONSULTATION_PATH =
             "/duimp-api/api/ext/duimp/{numeroDuimp}/{versaoDuimp}";
@@ -33,6 +49,26 @@ public class SiscomexDuimpClient {
             RestClient restClient
     ) {
         this.restClient = restClient;
+    }
+
+    /**
+     * Creates a DUIMP draft using the IMPEXP API.
+     *
+     * <p>External operation: {@code POST /duimp-api/api/ext/duimp}.
+     * The request body follows the {@code DuimpCover} schema. Siscomex
+     * documents HTTP 201 for successful creation.
+     *
+     * @param requestBody JSON representation of the DUIMP cover
+     * @return the raw JSON response from Siscomex
+     */
+    public String createDuimpDraft(String requestBody) {
+        return restClient.post()
+                .uri(DRAFT_CREATION_PATH)
+                .contentType(MediaType.APPLICATION_JSON)
+                .accept(MediaType.APPLICATION_JSON)
+                .body(requestBody)
+                .retrieve()
+                .body(String.class);
     }
 
     public String findRegisteredDuimp(
