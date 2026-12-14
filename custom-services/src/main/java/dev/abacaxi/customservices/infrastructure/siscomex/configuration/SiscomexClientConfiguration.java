@@ -1,5 +1,6 @@
 package dev.abacaxi.customservices.infrastructure.siscomex.configuration;
 
+import dev.abacaxi.customservices.infrastructure.siscomex.authentication.SiscomexTokenProvider;
 import dev.abacaxi.customservices.infrastructure.siscomex.client.SiscomexAuthenticationInterceptor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -27,12 +28,35 @@ public class SiscomexClientConfiguration {
     RestClient siscomexAuthenticatedRestClient(
             RestClient.Builder builder,
             SiscomexProperties properties,
-            SiscomexAuthenticationInterceptor interceptor
+            SiscomexTokenProvider tokenProvider
     ) {
+        SiscomexAuthenticationInterceptor interceptor =
+                new SiscomexAuthenticationInterceptor(
+                        tokenProvider,
+                        SiscomexRoleType.IMPEXP
+                );
+
         return builder.clone()
                 .baseUrl(properties.baseUrl())
                 .requestInterceptor(interceptor)
                 .build();
     }
 
+    @Bean
+    RestClient siscomexDepositAuthenticatedRestClient(
+            RestClient.Builder builder,
+            SiscomexProperties properties,
+            SiscomexTokenProvider tokenProvider
+    ) {
+        SiscomexAuthenticationInterceptor interceptor =
+                new SiscomexAuthenticationInterceptor(
+                        tokenProvider,
+                        SiscomexRoleType.DEPOSIT
+                );
+
+        return builder.clone()
+                .baseUrl(properties.baseUrl())
+                .requestInterceptor(interceptor)
+                .build();
+    }
 }

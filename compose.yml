@@ -204,7 +204,6 @@ services:
       DATABASE_USERNAME: logistics
       DATABASE_PASSWORD: logistics
       SISCOMEX_BASE_URL: https://val.portalunico.siscomex.gov.br
-      SISCOMEX_ROLE_TYPE: IMPEXP
       KAFKA_USERNAME: custom-services
       KAFKA_PASSWORD: ${CUSTOM_SERVICES_KAFKA_PASSWORD:?Set CUSTOM_SERVICES_KAFKA_PASSWORD in root .env}
     depends_on:

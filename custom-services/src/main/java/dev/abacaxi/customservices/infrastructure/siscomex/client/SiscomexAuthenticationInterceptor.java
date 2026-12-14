@@ -1,27 +1,30 @@
 package dev.abacaxi.customservices.infrastructure.siscomex.client;
 
-import dev.abacaxi.customservices.infrastructure.siscomex.authentication.SiscomexTokenProvider;
-import dev.abacaxi.customservices.infrastructure.siscomex.client.SiscomexAuthenticationClient.AuthenticationResponse;
+import java.io.IOException;
+
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpRequest;
 import org.springframework.http.client.ClientHttpRequestExecution;
 import org.springframework.http.client.ClientHttpRequestInterceptor;
 import org.springframework.http.client.ClientHttpResponse;
-import org.springframework.http.HttpRequest;
 import org.springframework.http.client.support.HttpRequestWrapper;
-import org.springframework.stereotype.Component;
 
-import java.io.IOException;
+import dev.abacaxi.customservices.infrastructure.siscomex.authentication.SiscomexTokenProvider;
+import dev.abacaxi.customservices.infrastructure.siscomex.client.SiscomexAuthenticationClient.AuthenticationResponse;
+import dev.abacaxi.customservices.infrastructure.siscomex.configuration.SiscomexRoleType;
 
-@Component
 public class SiscomexAuthenticationInterceptor
         implements ClientHttpRequestInterceptor {
 
     private final SiscomexTokenProvider tokenProvider;
+    private final SiscomexRoleType roleType;
 
     public SiscomexAuthenticationInterceptor(
-            SiscomexTokenProvider tokenProvider
+            SiscomexTokenProvider tokenProvider,
+            SiscomexRoleType roleType
     ) {
         this.tokenProvider = tokenProvider;
+        this.roleType = roleType;
     }
 
     @Override
@@ -31,12 +34,13 @@ public class SiscomexAuthenticationInterceptor
             ClientHttpRequestExecution execution
     ) throws IOException {
 
-        AuthenticationResponse token = tokenProvider.getToken();
+        AuthenticationResponse token = tokenProvider.getToken(roleType);
 
         HttpRequest authenticatedRequest = new HttpRequestWrapper(request) {
             @Override
             public HttpHeaders getHeaders() {
                 HttpHeaders headers = super.getHeaders();
+
                 headers.set("Authorization", token.token());
 
                 if (token.csrfToken() != null) {
@@ -50,7 +54,7 @@ public class SiscomexAuthenticationInterceptor
         ClientHttpResponse response =
                 execution.execute(authenticatedRequest, body);
 
-        tokenProvider.updateFromResponse(response.getHeaders());
+        tokenProvider.updateFromResponse(roleType, response.getHeaders());
 
         return response;
     }

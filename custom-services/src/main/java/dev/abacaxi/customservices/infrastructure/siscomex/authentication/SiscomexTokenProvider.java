@@ -1,11 +1,17 @@
 package dev.abacaxi.customservices.infrastructure.siscomex.authentication;
 
 import java.time.Instant;
+import java.util.EnumMap;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 
 import dev.abacaxi.customservices.infrastructure.siscomex.client.SiscomexAuthenticationClient;
+import dev.abacaxi.customservices.infrastructure.siscomex.client.SiscomexAuthenticationClient.AuthenticationResponse;
+import dev.abacaxi.customservices.infrastructure.siscomex.configuration.SiscomexRoleType;
 
 @Component
 public class SiscomexTokenProvider {
@@ -14,52 +20,75 @@ public class SiscomexTokenProvider {
 
     private final SiscomexAuthenticationClient authenticationClient;
 
-    private volatile SiscomexAuthenticationClient.AuthenticationResponse currentToken;
+    private final ConcurrentMap<SiscomexRoleType, AuthenticationResponse> tokens =
+            new ConcurrentHashMap<>();
+
+    private final Map<SiscomexRoleType, Object> locks =
+            new EnumMap<>(SiscomexRoleType.class);
 
     public SiscomexTokenProvider(
             SiscomexAuthenticationClient authenticationClient
     ) {
         this.authenticationClient = authenticationClient;
+
+        for (SiscomexRoleType roleType : SiscomexRoleType.values()) {
+            locks.put(roleType, new Object());
+        }
     }
 
-    public SiscomexAuthenticationClient.AuthenticationResponse getToken() {
+    public AuthenticationResponse getToken(SiscomexRoleType roleType) {
+        AuthenticationResponse currentToken = tokens.get(roleType);
+
         if (isTokenValid(currentToken)) {
             return currentToken;
         }
 
-        synchronized (this) {
+        synchronized (locks.get(roleType)) {
+            currentToken = tokens.get(roleType);
+
             if (isTokenValid(currentToken)) {
                 return currentToken;
             }
 
-            currentToken = authenticationClient.authenticate();
+            AuthenticationResponse newToken =
+                    authenticationClient.authenticate(roleType);
 
-            return currentToken;
+            tokens.put(roleType, newToken);
+
+            return newToken;
         }
     }
 
-    public synchronized void updateFromResponse(HttpHeaders headers) {
-        if (currentToken == null) {
-            return;
-        }
-
-        String csrfToken = headers.getFirst("X-CSRF-Token");
-        String expiration = headers.getFirst("X-CSRF-Expiration");
-
-        if (csrfToken == null || expiration == null) {
-            return;
-        }
-
-        currentToken = new SiscomexAuthenticationClient.AuthenticationResponse(
-                currentToken.token(),
-                csrfToken,
-                Instant.ofEpochMilli(Long.parseLong(expiration))
-        );
-    }
-
-    private boolean isTokenValid(
-            SiscomexAuthenticationClient.AuthenticationResponse token
+    public void updateFromResponse(
+            SiscomexRoleType roleType,
+            HttpHeaders headers
     ) {
+        synchronized (locks.get(roleType)) {
+            AuthenticationResponse currentToken = tokens.get(roleType);
+
+            if (currentToken == null) {
+                return;
+            }
+
+            String csrfToken = headers.getFirst("X-CSRF-Token");
+            String expiration = headers.getFirst("X-CSRF-Expiration");
+
+            if (csrfToken == null || expiration == null) {
+                return;
+            }
+
+            tokens.put(
+                    roleType,
+                    new AuthenticationResponse(
+                            currentToken.token(),
+                            csrfToken,
+                            Instant.ofEpochMilli(Long.parseLong(expiration))
+                    )
+            );
+        }
+    }
+
+    private boolean isTokenValid(AuthenticationResponse token) {
         if (token == null) {
             return false;
         }

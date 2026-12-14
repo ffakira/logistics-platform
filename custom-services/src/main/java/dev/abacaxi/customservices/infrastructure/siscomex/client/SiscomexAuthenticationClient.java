@@ -14,6 +14,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import dev.abacaxi.customservices.infrastructure.siscomex.configuration.SiscomexProperties;
+import dev.abacaxi.customservices.infrastructure.siscomex.configuration.SiscomexRoleType;
 
 @Component
 public class SiscomexAuthenticationClient {
@@ -36,11 +37,11 @@ public class SiscomexAuthenticationClient {
         this.objectMapper = objectMapper;
     }
 
-    public AuthenticationResponse authenticate() {
+    public AuthenticationResponse authenticate(SiscomexRoleType roleType) {
         ResponseEntity<String> response = restClient.post()
                 .uri(AUTHENTICATION_PATH)
                 .contentType(MediaType.APPLICATION_JSON)
-                .header("Role-Type", properties.roleType())
+                .header("Role-Type", roleType.name())
                 .header("Client-Id", properties.clientId())
                 .header("Client-Secret", properties.clientSecret())
                 .retrieve()

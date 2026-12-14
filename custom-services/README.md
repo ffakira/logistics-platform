@@ -455,7 +455,6 @@ Important configuration values include:
 | Database password | `DATABASE_PASSWORD` |
 | Kafka bootstrap servers | `KAFKA_BOOTSTRAP_SERVERS` |
 | Siscomex base URL | `SISCOMEX_BASE_URL` |
-| Siscomex role type | `SISCOMEX_ROLE_TYPE` |
 | Siscomex client ID | `SISCOMEX_CLIENT_ID` |
 | Siscomex client secret | `SISCOMEX_CLIENT_SECRET` |
 | Siscomex webhook secret | `SISCOMEX_WEBHOOK_SECRET` |

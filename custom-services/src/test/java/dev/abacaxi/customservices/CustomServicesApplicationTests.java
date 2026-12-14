@@ -28,7 +28,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 
         // Siscomex test configuration
         "siscomex.base-url=https://val.portalunico.siscomex.gov.br",
-        "siscomex.role-type=IMPEXP",
         "siscomex.client-id=test-client",
         "siscomex.client-secret=test-secret",
         "siscomex.webhook.secret=test-secret"

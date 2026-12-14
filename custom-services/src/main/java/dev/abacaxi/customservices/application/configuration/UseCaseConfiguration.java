@@ -1,8 +1,11 @@
 package dev.abacaxi.customservices.application.configuration;
 
+import dev.abacaxi.customservices.application.port.in.ConsultCctStockUseCase;
 import dev.abacaxi.customservices.application.port.in.GetDuimpItemsModelUseCase;
 import dev.abacaxi.customservices.application.port.in.GetDuimpRegistrationModelUseCase;
 import dev.abacaxi.customservices.application.port.in.ReceiveSiscomexWebhookNotificationUseCase;
+import dev.abacaxi.customservices.application.port.out.SiscomexCctPort;
+import dev.abacaxi.customservices.application.service.ConsultCctStockService;
 import dev.abacaxi.customservices.application.service.GetDuimpItemsModelService;
 import dev.abacaxi.customservices.application.service.GetDuimpRegistrationModelService;
 import dev.abacaxi.customservices.application.service.ReceiveSiscomexWebhookNotificationService;
@@ -99,5 +102,12 @@ public class UseCaseConfiguration {
                 jsonMapper,
                 topic
         );
+    }
+
+    @Bean
+    ConsultCctStockUseCase consultCctStockUseCase(
+            SiscomexCctPort siscomexCctPort
+    ) {
+        return new ConsultCctStockService(siscomexCctPort);
     }
 }

@@ -18,6 +18,7 @@ import org.springframework.http.HttpHeaders;
 
 import dev.abacaxi.customservices.infrastructure.siscomex.client.SiscomexAuthenticationClient;
 import dev.abacaxi.customservices.infrastructure.siscomex.client.SiscomexAuthenticationClient.AuthenticationResponse;
+import dev.abacaxi.customservices.infrastructure.siscomex.configuration.SiscomexRoleType;
 
 @ExtendWith(MockitoExtension.class)
 class SiscomexTokenProviderTest {
@@ -40,15 +41,20 @@ class SiscomexTokenProviderTest {
                 Instant.now().plusSeconds(300)
         );
 
-        when(authenticationClient.authenticate()).thenReturn(token);
+        when(authenticationClient.authenticate(SiscomexRoleType.IMPEXP))
+                .thenReturn(token);
 
-        AuthenticationResponse first = tokenProvider.getToken();
-        AuthenticationResponse second = tokenProvider.getToken();
+        AuthenticationResponse first =
+                tokenProvider.getToken(SiscomexRoleType.IMPEXP);
+
+        AuthenticationResponse second =
+                tokenProvider.getToken(SiscomexRoleType.IMPEXP);
 
         assertSame(token, first);
         assertSame(first, second);
 
-        verify(authenticationClient, times(1)).authenticate();
+        verify(authenticationClient, times(1))
+                .authenticate(SiscomexRoleType.IMPEXP);
     }
 
     @Test
@@ -65,31 +71,91 @@ class SiscomexTokenProviderTest {
                 Instant.now().plusSeconds(300)
         );
 
-        when(authenticationClient.authenticate())
+        when(authenticationClient.authenticate(SiscomexRoleType.IMPEXP))
                 .thenReturn(expiringToken, refreshedToken);
 
-        AuthenticationResponse first = tokenProvider.getToken();
-        AuthenticationResponse second = tokenProvider.getToken();
+        AuthenticationResponse first =
+                tokenProvider.getToken(SiscomexRoleType.IMPEXP);
+
+        AuthenticationResponse second =
+                tokenProvider.getToken(SiscomexRoleType.IMPEXP);
 
         assertSame(expiringToken, first);
         assertSame(refreshedToken, second);
         assertNotSame(first, second);
 
-        verify(authenticationClient, times(2)).authenticate();
+        verify(authenticationClient, times(2))
+                .authenticate(SiscomexRoleType.IMPEXP);
     }
 
     @Test
-    void shouldUpdateCsrfTokenFromResponseHeaders() {
-        AuthenticationResponse originalToken = createToken(
-                "jwt-token",
-                "original-csrf",
+    void shouldMaintainSeparateTokensForEachRole() {
+        AuthenticationResponse importExportToken = createToken(
+                "impexp-jwt",
+                "impexp-csrf",
                 Instant.now().plusSeconds(300)
         );
 
-        when(authenticationClient.authenticate())
-                .thenReturn(originalToken);
+        AuthenticationResponse depositToken = createToken(
+                "deposit-jwt",
+                "deposit-csrf",
+                Instant.now().plusSeconds(300)
+        );
 
-        tokenProvider.getToken();
+        when(authenticationClient.authenticate(SiscomexRoleType.IMPEXP))
+                .thenReturn(importExportToken);
+
+        when(authenticationClient.authenticate(SiscomexRoleType.DEPOSIT))
+                .thenReturn(depositToken);
+
+        AuthenticationResponse firstImportExport =
+                tokenProvider.getToken(SiscomexRoleType.IMPEXP);
+
+        AuthenticationResponse firstDeposit =
+                tokenProvider.getToken(SiscomexRoleType.DEPOSIT);
+
+        AuthenticationResponse secondImportExport =
+                tokenProvider.getToken(SiscomexRoleType.IMPEXP);
+
+        AuthenticationResponse secondDeposit =
+                tokenProvider.getToken(SiscomexRoleType.DEPOSIT);
+
+        assertSame(importExportToken, firstImportExport);
+        assertSame(depositToken, firstDeposit);
+        assertSame(importExportToken, secondImportExport);
+        assertSame(depositToken, secondDeposit);
+
+        assertNotSame(firstImportExport, firstDeposit);
+
+        verify(authenticationClient, times(1))
+                .authenticate(SiscomexRoleType.IMPEXP);
+
+        verify(authenticationClient, times(1))
+                .authenticate(SiscomexRoleType.DEPOSIT);
+    }
+
+    @Test
+    void shouldUpdateCsrfTokenForSpecificRole() {
+        AuthenticationResponse importExportToken = createToken(
+                "impexp-jwt",
+                "impexp-csrf",
+                Instant.now().plusSeconds(300)
+        );
+
+        AuthenticationResponse depositToken = createToken(
+                "deposit-jwt",
+                "deposit-csrf",
+                Instant.now().plusSeconds(300)
+        );
+
+        when(authenticationClient.authenticate(SiscomexRoleType.IMPEXP))
+                .thenReturn(importExportToken);
+
+        when(authenticationClient.authenticate(SiscomexRoleType.DEPOSIT))
+                .thenReturn(depositToken);
+
+        tokenProvider.getToken(SiscomexRoleType.IMPEXP);
+        tokenProvider.getToken(SiscomexRoleType.DEPOSIT);
 
         Instant refreshedExpiration = Instant.now().plusSeconds(600);
 
@@ -100,18 +166,32 @@ class SiscomexTokenProviderTest {
                 Long.toString(refreshedExpiration.toEpochMilli())
         );
 
-        tokenProvider.updateFromResponse(headers);
-
-        AuthenticationResponse updatedToken = tokenProvider.getToken();
-
-        assertEquals("jwt-token", updatedToken.token());
-        assertEquals("refreshed-csrf", updatedToken.csrfToken());
-        assertEquals(
-                refreshedExpiration.toEpochMilli(),
-                updatedToken.expiresAt().toEpochMilli()
+        tokenProvider.updateFromResponse(
+                SiscomexRoleType.DEPOSIT,
+                headers
         );
 
-        verify(authenticationClient, times(1)).authenticate();
+        AuthenticationResponse updatedDepositToken =
+                tokenProvider.getToken(SiscomexRoleType.DEPOSIT);
+
+        AuthenticationResponse unchangedImportExportToken =
+                tokenProvider.getToken(SiscomexRoleType.IMPEXP);
+
+        assertEquals("deposit-jwt", updatedDepositToken.token());
+        assertEquals("refreshed-csrf", updatedDepositToken.csrfToken());
+        assertEquals(
+                refreshedExpiration.toEpochMilli(),
+                updatedDepositToken.expiresAt().toEpochMilli()
+        );
+
+        assertSame(importExportToken, unchangedImportExportToken);
+        assertEquals("impexp-csrf", unchangedImportExportToken.csrfToken());
+
+        verify(authenticationClient, times(1))
+                .authenticate(SiscomexRoleType.IMPEXP);
+
+        verify(authenticationClient, times(1))
+                .authenticate(SiscomexRoleType.DEPOSIT);
     }
 
     @Test
@@ -122,18 +202,24 @@ class SiscomexTokenProviderTest {
                 Instant.now().plusSeconds(300)
         );
 
-        when(authenticationClient.authenticate())
+        when(authenticationClient.authenticate(SiscomexRoleType.DEPOSIT))
                 .thenReturn(originalToken);
 
-        tokenProvider.getToken();
-        tokenProvider.updateFromResponse(new HttpHeaders());
+        tokenProvider.getToken(SiscomexRoleType.DEPOSIT);
 
-        AuthenticationResponse currentToken = tokenProvider.getToken();
+        tokenProvider.updateFromResponse(
+                SiscomexRoleType.DEPOSIT,
+                new HttpHeaders()
+        );
+
+        AuthenticationResponse currentToken =
+                tokenProvider.getToken(SiscomexRoleType.DEPOSIT);
 
         assertSame(originalToken, currentToken);
         assertEquals("original-csrf", currentToken.csrfToken());
 
-        verify(authenticationClient, times(1)).authenticate();
+        verify(authenticationClient, times(1))
+                .authenticate(SiscomexRoleType.DEPOSIT);
     }
 
     private AuthenticationResponse createToken(

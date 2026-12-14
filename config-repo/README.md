@@ -157,7 +157,6 @@ Current environment-variable overrides include:
 | `DATABASE_PASSWORD` | Shipment, Custom Services | Database password |
 | `KAFKA_BOOTSTRAP_SERVERS` | Custom Services | Kafka bootstrap servers |
 | `SISCOMEX_BASE_URL` | Custom Services | Siscomex API base URL |
-| `SISCOMEX_ROLE_TYPE` | Custom Services | Siscomex role type |
 | `SISCOMEX_CLIENT_ID` | Custom Services | Siscomex client identifier |
 | `SISCOMEX_CLIENT_SECRET` | Custom Services | Siscomex client secret |
 | `SISCOMEX_WEBHOOK_SECRET` | Custom Services | Webhook secret |

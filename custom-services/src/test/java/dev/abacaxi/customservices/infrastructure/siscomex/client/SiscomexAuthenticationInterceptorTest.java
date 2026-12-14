@@ -22,6 +22,7 @@ import org.springframework.mock.http.client.MockClientHttpResponse;
 
 import dev.abacaxi.customservices.infrastructure.siscomex.authentication.SiscomexTokenProvider;
 import dev.abacaxi.customservices.infrastructure.siscomex.client.SiscomexAuthenticationClient.AuthenticationResponse;
+import dev.abacaxi.customservices.infrastructure.siscomex.configuration.SiscomexRoleType;
 
 @ExtendWith(MockitoExtension.class)
 class SiscomexAuthenticationInterceptorTest {
@@ -36,7 +37,10 @@ class SiscomexAuthenticationInterceptorTest {
 
     @BeforeEach
     void setUp() {
-        interceptor = new SiscomexAuthenticationInterceptor(tokenProvider);
+        interceptor = new SiscomexAuthenticationInterceptor(
+                tokenProvider,
+                SiscomexRoleType.DEPOSIT
+        );
     }
 
     @Test
@@ -46,7 +50,8 @@ class SiscomexAuthenticationInterceptorTest {
                 "csrf-token"
         );
 
-        when(tokenProvider.getToken()).thenReturn(token);
+        when(tokenProvider.getToken(SiscomexRoleType.DEPOSIT))
+                .thenReturn(token);
 
         when(execution.execute(
                 org.mockito.ArgumentMatchers.any(),
@@ -89,17 +94,18 @@ class SiscomexAuthenticationInterceptorTest {
                 response.getStatusCode()
         );
 
-        verify(tokenProvider).getToken();
+        verify(tokenProvider).getToken(SiscomexRoleType.DEPOSIT);
     }
 
     @Test
-    void shouldUpdateTokenProviderFromResponseHeaders() throws IOException {
+    void shouldUpdateTokenProviderForConfiguredRole() throws IOException {
         AuthenticationResponse token = createToken(
                 "jwt-token",
                 "csrf-token"
         );
 
-        when(tokenProvider.getToken()).thenReturn(token);
+        when(tokenProvider.getToken(SiscomexRoleType.DEPOSIT))
+                .thenReturn(token);
 
         HttpHeaders responseHeaders = new HttpHeaders();
         responseHeaders.set("X-CSRF-Token", "renewed-csrf");
@@ -133,7 +139,10 @@ class SiscomexAuthenticationInterceptorTest {
                 execution
         );
 
-        verify(tokenProvider).updateFromResponse(response.getHeaders());
+        verify(tokenProvider).updateFromResponse(
+                SiscomexRoleType.DEPOSIT,
+                response.getHeaders()
+        );
     }
 
     @Test
@@ -148,7 +157,8 @@ class SiscomexAuthenticationInterceptorTest {
                 org.springframework.http.HttpStatus.NO_CONTENT
         );
 
-        when(tokenProvider.getToken()).thenReturn(token);
+        when(tokenProvider.getToken(SiscomexRoleType.DEPOSIT))
+                .thenReturn(token);
 
         when(execution.execute(
                 org.mockito.ArgumentMatchers.any(),
