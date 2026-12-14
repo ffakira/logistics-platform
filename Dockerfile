@@ -14,9 +14,9 @@ COPY .mvn/ ./.mvn/
 # All module POMs are needed for reactor model resolution
 COPY api-gateway/pom.xml ./api-gateway/pom.xml
 COPY config-server/pom.xml ./config-server/pom.xml
-COPY custom-services/pom.xml ./custom-services/pom.xml
+COPY siscomex-integration-service/pom.xml ./siscomex-integration-service/pom.xml
 COPY discovery-server/pom.xml ./discovery-server/pom.xml
-COPY shipment-service/pom.xml ./shipment-service/pom.xml
+COPY import-management-service/pom.xml ./import-management-service/pom.xml
 
 # Only copy the source code for the requested service
 COPY ${SERVICE}/src/ ./${SERVICE}/src/

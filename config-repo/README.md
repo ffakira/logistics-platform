@@ -9,8 +9,8 @@ This directory contains application-specific `.properties` files consumed by the
 ```text
 config-repo/
 ├── api-gateway.properties
-├── shipment-service.properties
-└── custom-services.properties
+├── import-management-service.properties
+└── siscomex-integration-service.properties
 ```
 
 Spring Cloud Config resolves configuration files using the application name and active profile.
@@ -22,8 +22,8 @@ The current repository uses the default profile and does not define profile-spec
 | File | Application | Responsibility |
 |---|---|---|
 | `api-gateway.properties` | `api-gateway` | Gateway routing, service discovery, and Actuator exposure |
-| `shipment-service.properties` | `shipment-service` | Database connectivity, JPA, Flyway, and service discovery |
-| `custom-services.properties` | `custom-services` | Database connectivity, Kafka, customs events, Siscomex, and service discovery |
+| `import-management-service.properties` | `import-management-service` | Database connectivity, JPA, Flyway, and service discovery |
+| `siscomex-integration-service.properties` | `siscomex-integration-service` | Database connectivity, Kafka, customs events, Siscomex, and service discovery |
 
 ### API Gateway
 
@@ -31,7 +31,7 @@ The current repository uses the default profile and does not define profile-spec
 
 - HTTP port `8080`.
 - Eureka service registry location.
-- Shipment service route using `lb://shipment-service`.
+- Shipment service route using `lb://import-management-service`.
 - Gateway Actuator endpoint access and exposure.
 
 The current route matches:
@@ -42,7 +42,7 @@ The current route matches:
 
 ### Shipment Service
 
-`shipment-service.properties` defines:
+`import-management-service.properties` defines:
 
 - HTTP port `8081`.
 - Eureka service registry location.
@@ -56,7 +56,7 @@ Hibernate uses `ddl-auto=validate`, leaving schema changes to Flyway migrations 
 
 ### Custom Services
 
-`custom-services.properties` defines:
+`siscomex-integration-service.properties` defines:
 
 - HTTP port `8082`.
 - Eureka service registry location.
@@ -117,8 +117,8 @@ Examples:
 
 ```http
 GET http://localhost:8888/api-gateway/default
-GET http://localhost:8888/shipment-service/default
-GET http://localhost:8888/custom-services/default
+GET http://localhost:8888/import-management-service/default
+GET http://localhost:8888/siscomex-integration-service/default
 ```
 
 The application name corresponds to the configuration filename without the `.properties` extension.
@@ -126,13 +126,13 @@ The application name corresponds to the configuration filename without the `.pro
 For example:
 
 ```text
-spring.application.name=shipment-service
+spring.application.name=import-management-service
 ```
 
 resolves:
 
 ```text
-shipment-service.properties
+import-management-service.properties
 ```
 
 ## Environment Variables
@@ -163,7 +163,7 @@ Current environment-variable overrides include:
 
 Credentials and secrets should be supplied through the runtime environment, not committed to this repository.
 
-The Compose environment obtains custom service environment variables from `custom-services/.env`.
+The Compose environment obtains custom service environment variables from `siscomex-integration-service/.env`.
 
 ## Adding Configuration for a Service
 
@@ -217,6 +217,6 @@ These are potential future improvements, not current capabilities.
 
 - [Config Server](../config-server/README.md)
 - [API Gateway](../api-gateway/README.md)
-- [Shipment Service](../shipment-service/README.md)
-- [Custom Services](../custom-services/README.md)
+- [Shipment Service](../import-management-service/README.md)
+- [Custom Services](../siscomex-integration-service/README.md)
 - [Project Overview](../README.md)

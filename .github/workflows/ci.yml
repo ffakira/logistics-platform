@@ -64,8 +64,8 @@
                 - 'compose.yml'
                 - 'config-repo/**'
               
-              shipment-service:
-                - 'shipment-service/**'
+              import-management-service:
+                - 'import-management-service/**'
                 - '.github/workflows/**'
                 - '.mvn/**'
                 - '**/pom.xml'
@@ -74,8 +74,8 @@
                 - 'compose.yml'
                 - 'config-repo/**'
               
-              custom-services:
-                - 'custom-services/**'
+              siscomex-integration-service:
+                - 'siscomex-integration-service/**'
                 - '.github/workflows/**'
                 - '.mvn/**'
                 - '**/pom.xml'
@@ -90,24 +90,24 @@
             API_GATEWAY: ${{ steps.filter.outputs.api-gateway }}
             CONFIG_SERVER: ${{ steps.filter.outputs.config-server }}
             DISCOVERY_SERVER: ${{ steps.filter.outputs.discovery-server }}
-            SHIPMENT_SERVICE: ${{ steps.filter.outputs.shipment-service }}
-            CUSTOM_SERVICES: ${{ steps.filter.outputs.custom-services }}
+            IMPORT_MANAGEMENT_SERVICE: ${{ steps.filter.outputs.import-management-service }}
+            CUSTOM_SERVICES: ${{ steps.filter.outputs.siscomex-integration-service }}
           run: |
             if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
-              projects='["api-gateway","config-server","discovery-server","shipment-service","custom-services"]'
+              projects='["api-gateway","config-server","discovery-server","import-management-service","siscomex-integration-service"]'
             else
               projects=$(jq -cn \
                 --arg api "$API_GATEWAY" \
                 --arg config "$CONFIG_SERVER" \
                 --arg discovery "$DISCOVERY_SERVER" \
-                --arg shipment "$SHIPMENT_SERVICE" \
+                --arg shipment "$IMPORT_MANAGEMENT_SERVICE" \
                 --arg custom "$CUSTOM_SERVICES" \
                 '[
                   if $api == "true" then "api-gateway" else empty end,
                   if $config == "true" then "config-server" else empty end,
                   if $discovery == "true" then "discovery-server" else empty end,
-                  if $shipment == "true" then "shipment-service" else empty end,
-                  if $custom == "true" then "custom-services" else empty end
+                  if $shipment == "true" then "import-management-service" else empty end,
+                  if $custom == "true" then "siscomex-integration-service" else empty end
                 ]')
             fi
             
