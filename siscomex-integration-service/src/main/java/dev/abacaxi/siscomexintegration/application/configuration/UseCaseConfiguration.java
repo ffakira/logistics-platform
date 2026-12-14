@@ -1,6 +1,5 @@
 package dev.abacaxi.siscomexintegration.application.configuration;
 
-import dev.abacaxi.siscomexintegration.application.port.in.ConsultCctStockUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.ConsultCustomsDeclarationUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.CreateDuimpDraftUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.GetDuimpItemsModelUseCase;
@@ -12,9 +11,7 @@ import dev.abacaxi.siscomexintegration.application.port.in.RegisterCustomsDeclar
 import dev.abacaxi.siscomexintegration.application.port.out.CustomsDeclarationConsultationRepository;
 import dev.abacaxi.siscomexintegration.application.port.out.CustomsDeclarationRepository;
 import dev.abacaxi.siscomexintegration.application.port.out.DuimpStatusNotificationPublisher;
-import dev.abacaxi.siscomexintegration.application.port.out.SiscomexCctPort;
 import dev.abacaxi.siscomexintegration.application.port.out.SiscomexDuimpPort;
-import dev.abacaxi.siscomexintegration.application.service.ConsultCctStockService;
 import dev.abacaxi.siscomexintegration.application.service.ConsultCustomsDeclarationService;
 import dev.abacaxi.siscomexintegration.application.service.CreateDuimpDraftService;
 import dev.abacaxi.siscomexintegration.application.service.GetDuimpItemsModelService;
@@ -26,9 +23,11 @@ import dev.abacaxi.siscomexintegration.application.service.RegisterCustomsDeclar
 import dev.abacaxi.siscomexintegration.infrastructure.persistence.repository.SpringDataOutboxEventRepository;
 import dev.abacaxi.siscomexintegration.infrastructure.persistence.repository.SpringDataSiscomexWebhookNotificationRepository;
 import dev.abacaxi.siscomexintegration.infrastructure.siscomex.duimp.mapper.SiscomexDuimpStatusMapper;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -113,12 +112,5 @@ public class UseCaseConfiguration {
                 jsonMapper,
                 topic
         );
-    }
-
-    @Bean
-    ConsultCctStockUseCase consultCctStockUseCase(
-            SiscomexCctPort siscomexCctPort
-    ) {
-        return new ConsultCctStockService(siscomexCctPort);
     }
 }
