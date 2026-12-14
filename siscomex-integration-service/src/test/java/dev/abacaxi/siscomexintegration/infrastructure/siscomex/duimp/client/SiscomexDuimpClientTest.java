@@ -247,4 +247,59 @@ class SiscomexDuimpClientTest {
         assertEquals(expectedResponse, response);
         server.verify();
     }
+
+    @Test
+    void shouldCreateDuimpDraft() {
+        String requestBody = """
+            {
+                "identificacao": {
+                    "importador": {
+                        "tipoImportador": "CNPJ",
+                        "ni": "00055555000130"
+                    }
+                },
+                "carga": {
+                    "unidadeDeclarada": {
+                        "codigo": "7912001"
+                    }
+                },
+                "documentos": {
+                    "documentosInstrucao": []
+                }
+            }
+            """;
+
+        String expectedResponse = """
+            {
+                "message": "DUIMP criada",
+                "identificacao": {
+                    "numero": "26BR0000042148",
+                    "versao": "0000"
+                }
+            }
+            """;
+
+        server.expect(requestTo(
+                        BASE_URL + "/duimp-api/api/ext/duimp"
+                ))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(header(
+                        "Accept",
+                        MediaType.APPLICATION_JSON_VALUE
+                ))
+                .andExpect(header(
+                        "Content-Type",
+                        MediaType.APPLICATION_JSON_VALUE
+                ))
+                .andExpect(content().json(requestBody))
+                .andRespond(withSuccess(
+                        expectedResponse,
+                        MediaType.APPLICATION_JSON
+                ));
+
+        String response = client.createDuimpDraft(requestBody);
+
+        assertEquals(expectedResponse, response);
+        server.verify();
+    }
 }

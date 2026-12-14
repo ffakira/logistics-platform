@@ -4,6 +4,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import dev.abacaxi.siscomexintegration.application.port.in.ConsultCustomsDeclarationUseCase;
+import dev.abacaxi.siscomexintegration.application.port.in.CreateDuimpDraftUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.GetDuimpItemsModelUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.GetDuimpModelUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.GetDuimpRegistrationModelUseCase;
@@ -68,6 +69,9 @@ class CustomsDeclarationSecurityTest {
 
     @MockitoBean
     private ConsultCustomsDeclarationUseCase consultCustomsDeclaration;
+
+    @MockitoBean
+    private CreateDuimpDraftUseCase createDuimpDraft;
 
     @MockitoBean
     private GetDuimpModelUseCase getDuimpModel;

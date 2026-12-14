@@ -4,6 +4,7 @@ import java.util.UUID;
 
 import dev.abacaxi.siscomexintegration.application.exception.CustomsDeclarationNotFoundException;
 import dev.abacaxi.siscomexintegration.application.port.in.ConsultCustomsDeclarationUseCase;
+import dev.abacaxi.siscomexintegration.application.port.in.CreateDuimpDraftUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.GetDuimpItemsModelUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.GetDuimpModelUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.GetDuimpRegistrationModelUseCase;
@@ -16,17 +17,25 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.client.HttpStatusCodeException;
 
+/**
+ * HTTP endpoints for customs declaration consultation and Siscomex DUIMP
+ * operations.
+ *
+ * <p>DUIMP operations are executed through the IMPEXP integration.
+ */
 @RestController
 @RequestMapping("/api/customs-declarations")
 @PreAuthorize("@serviceAuthorization.isUser(authentication)")
 public class CustomsDeclarationConsultationController {
 
     private final ConsultCustomsDeclarationUseCase consultCustomsDeclaration;
+    private final CreateDuimpDraftUseCase createDuimpDraft;
     private final GetDuimpModelUseCase getDuimpModel;
     private final GetDuimpItemsModelUseCase getDuimpItemsModel;
     private final GetDuimpRegistrationModelUseCase getDuimpRegistrationModel;
@@ -34,12 +43,14 @@ public class CustomsDeclarationConsultationController {
 
     public CustomsDeclarationConsultationController(
             ConsultCustomsDeclarationUseCase consultCustomsDeclaration,
+            CreateDuimpDraftUseCase createDuimpDraft,
             GetDuimpModelUseCase getDuimpModel,
             GetDuimpItemsModelUseCase getDuimpItemsModel,
             GetDuimpRegistrationModelUseCase getDuimpRegistrationModel,
             SiscomexDuimpPort siscomexDuimpPort
     ) {
         this.consultCustomsDeclaration = consultCustomsDeclaration;
+        this.createDuimpDraft = createDuimpDraft;
         this.getDuimpModel = getDuimpModel;
         this.getDuimpItemsModel = getDuimpItemsModel;
         this.getDuimpRegistrationModel = getDuimpRegistrationModel;
@@ -54,6 +65,32 @@ public class CustomsDeclarationConsultationController {
         String response = consultCustomsDeclaration.consult(id, version);
 
         return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(response);
+    }
+
+    /**
+     * Creates a DUIMP draft through the Siscomex IMPEXP API.
+     *
+     * <p>The request body follows the {@code DuimpCover} schema documented
+     * in the
+     * <a href="https://docs.portalunico.siscomex.gov.br/api/dimp/intervenientes-privados.json">
+     * official Siscomex Swagger specification</a>.
+     *
+     * @param requestBody JSON representation of the DUIMP cover
+     * @return HTTP 201 with the Siscomex creation response
+     */
+    @PostMapping(
+            value = "/siscomex/duimp",
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public ResponseEntity<String> createDuimpDraft(
+            @RequestBody String requestBody
+    ) {
+        String response = createDuimpDraft.create(requestBody);
+
+        return ResponseEntity.status(HttpStatus.CREATED)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(response);
     }
