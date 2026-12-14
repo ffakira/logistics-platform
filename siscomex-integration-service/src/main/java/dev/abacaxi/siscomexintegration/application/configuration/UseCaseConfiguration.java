@@ -9,8 +9,8 @@ import dev.abacaxi.siscomexintegration.application.port.in.ReceiveDuimpStatusNot
 import dev.abacaxi.siscomexintegration.application.port.in.ReceiveSiscomexWebhookNotificationUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.RegisterCustomsDeclarationUseCase;
 import dev.abacaxi.siscomexintegration.application.port.out.CustomsDeclarationConsultationRepository;
+import dev.abacaxi.siscomexintegration.application.port.out.CustomsDeclarationEventPublisher;
 import dev.abacaxi.siscomexintegration.application.port.out.CustomsDeclarationRepository;
-import dev.abacaxi.siscomexintegration.application.port.out.DuimpStatusNotificationPublisher;
 import dev.abacaxi.siscomexintegration.application.port.out.SiscomexDuimpPort;
 import dev.abacaxi.siscomexintegration.application.service.ConsultCustomsDeclarationService;
 import dev.abacaxi.siscomexintegration.application.service.CreateDuimpDraftService;
@@ -23,7 +23,6 @@ import dev.abacaxi.siscomexintegration.application.service.RegisterCustomsDeclar
 import dev.abacaxi.siscomexintegration.infrastructure.persistence.repository.SpringDataOutboxEventRepository;
 import dev.abacaxi.siscomexintegration.infrastructure.persistence.repository.SpringDataSiscomexWebhookNotificationRepository;
 import dev.abacaxi.siscomexintegration.infrastructure.siscomex.duimp.mapper.SiscomexDuimpStatusMapper;
-
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -60,9 +59,15 @@ public class UseCaseConfiguration {
 
     @Bean
     ReceiveDuimpStatusNotificationUseCase receiveDuimpStatusNotificationUseCase(
-            DuimpStatusNotificationPublisher publisher
+            CustomsDeclarationRepository repository,
+            CustomsDeclarationEventPublisher eventPublisher,
+            SiscomexDuimpStatusMapper statusMapper
     ) {
-        return new ReceiveDuimpStatusNotificationService(publisher);
+        return new ReceiveDuimpStatusNotificationService(
+                repository,
+                eventPublisher,
+                statusMapper
+        );
     }
 
     @Bean
@@ -86,12 +91,6 @@ public class UseCaseConfiguration {
         return new GetDuimpRegistrationModelService(siscomexDuimpPort);
     }
 
-    /**
-     * Configures the use case responsible for creating DUIMP drafts.
-     *
-     * @param siscomexDuimpPort outbound port for Siscomex DUIMP operations
-     * @return the configured draft creation use case
-     */
     @Bean
     CreateDuimpDraftUseCase createDuimpDraftUseCase(
             SiscomexDuimpPort siscomexDuimpPort

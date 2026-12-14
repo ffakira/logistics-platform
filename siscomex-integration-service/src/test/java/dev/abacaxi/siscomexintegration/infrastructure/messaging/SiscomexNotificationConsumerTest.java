@@ -21,6 +21,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import tools.jackson.databind.json.JsonMapper;
 
+import dev.abacaxi.siscomexintegration.application.model.StatusNotificationResult;
 import dev.abacaxi.siscomexintegration.application.port.in.ReceiveDuimpStatusNotificationUseCase;
 import dev.abacaxi.siscomexintegration.domain.model.SiscomexWebhookNotificationStatus;
 import dev.abacaxi.siscomexintegration.infrastructure.persistence.entity.SiscomexWebhookNotificationEntity;
@@ -79,8 +80,6 @@ class SiscomexNotificationConsumerTest {
         consumer.consume(createMessage());
 
         verify(receiveStatusNotification, never()).receive(
-                any(UUID.class),
-                any(Instant.class),
                 anyString(),
                 anyString(),
                 anyString(),
@@ -101,6 +100,14 @@ class SiscomexNotificationConsumerTest {
 
         when(repository.findByIdForUpdate(notificationId))
                 .thenReturn(Optional.of(notification));
+
+        when(receiveStatusNotification.receive(
+                anyString(),
+                anyString(),
+                anyString(),
+                anyString()
+        )).thenReturn(StatusNotificationResult.UPDATED);
+
         consumer.consume(createMessage());
 
         assertEquals(
@@ -109,8 +116,6 @@ class SiscomexNotificationConsumerTest {
         );
 
         verify(receiveStatusNotification).receive(
-                notificationId,
-                RECEIVED_AT,
                 "TEST-DUIMP-001",
                 "0000",
                 "REGISTRADA_AGUARDANDO_CANAL",
@@ -131,8 +136,6 @@ class SiscomexNotificationConsumerTest {
         );
 
         verify(receiveStatusNotification, never()).receive(
-                any(UUID.class),
-                any(Instant.class),
                 anyString(),
                 anyString(),
                 anyString(),

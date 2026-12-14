@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
@@ -40,6 +39,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import tools.jackson.databind.json.JsonMapper;
 
+import dev.abacaxi.siscomexintegration.application.model.StatusNotificationResult;
 import dev.abacaxi.siscomexintegration.application.port.in.ReceiveDuimpStatusNotificationUseCase;
 import dev.abacaxi.siscomexintegration.domain.model.SiscomexWebhookNotificationStatus;
 import dev.abacaxi.siscomexintegration.infrastructure.persistence.entity.SiscomexWebhookNotificationEntity;
@@ -133,11 +133,9 @@ class SiscomexNotificationConsumerRetryIntegrationTest {
                 );
             }
 
-            return null;
+            return StatusNotificationResult.UPDATED;
 
         }).when(receiveStatusNotification).receive(
-                any(UUID.class),
-                any(Instant.class),
                 anyString(),
                 anyString(),
                 anyString(),
@@ -187,8 +185,6 @@ class SiscomexNotificationConsumerRetryIntegrationTest {
         );
 
         verify(receiveStatusNotification, times(2)).receive(
-                any(UUID.class),
-                any(Instant.class),
                 eq("TEST-DUIMP-001"),
                 eq("0000"),
                 eq("REGISTRADA_AGUARDANDO_CANAL"),

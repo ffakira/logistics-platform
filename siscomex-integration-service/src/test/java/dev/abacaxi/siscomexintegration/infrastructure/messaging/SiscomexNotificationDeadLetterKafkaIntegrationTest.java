@@ -1,9 +1,8 @@
 package dev.abacaxi.siscomexintegration.infrastructure.messaging;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.times;
@@ -132,8 +131,6 @@ class SiscomexNotificationDeadLetterKafkaIntegrationTest {
         doThrow(new IllegalStateException("Simulated downstream failure"))
                 .when(receiveStatusNotification)
                 .receive(
-                        any(UUID.class),
-                        any(Instant.class),
                         anyString(),
                         anyString(),
                         anyString(),
@@ -165,15 +162,10 @@ class SiscomexNotificationDeadLetterKafkaIntegrationTest {
                 "The DLT consumer must persist the failure reason"
         );
 
-        assertTrue(
-                !deadLettered.getFailureReason().isBlank(),
-                "The failure reason must not be blank"
-        );
+        assertFalse(deadLettered.getFailureReason().isBlank(), "The failure reason must not be blank");
 
         verify(receiveStatusNotification, times(EXPECTED_PROCESSING_ATTEMPTS))
                 .receive(
-                        any(UUID.class),
-                        any(Instant.class),
                         org.mockito.ArgumentMatchers.eq("TEST-DUIMP-001"),
                         org.mockito.ArgumentMatchers.eq("0000"),
                         org.mockito.ArgumentMatchers.eq("REGISTRADA_AGUARDANDO_CANAL"),
