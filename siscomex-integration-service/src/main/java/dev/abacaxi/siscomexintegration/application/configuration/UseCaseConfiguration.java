@@ -4,6 +4,7 @@ import dev.abacaxi.siscomexintegration.application.port.in.ConsultCctStockUseCas
 import dev.abacaxi.siscomexintegration.application.port.in.GetDuimpItemsModelUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.GetDuimpRegistrationModelUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.ReceiveSiscomexWebhookNotificationUseCase;
+import dev.abacaxi.siscomexintegration.application.port.out.DuimpStatusNotificationPublisher;
 import dev.abacaxi.siscomexintegration.application.port.out.SiscomexCctPort;
 import dev.abacaxi.siscomexintegration.application.service.ConsultCctStockService;
 import dev.abacaxi.siscomexintegration.application.service.GetDuimpItemsModelService;
@@ -21,7 +22,6 @@ import dev.abacaxi.siscomexintegration.application.port.in.RegisterCustomsDeclar
 import dev.abacaxi.siscomexintegration.application.port.in.GetDuimpModelUseCase;
 import dev.abacaxi.siscomexintegration.application.service.GetDuimpModelService;
 import dev.abacaxi.siscomexintegration.application.port.out.CustomsDeclarationConsultationRepository;
-import dev.abacaxi.siscomexintegration.application.port.out.CustomsDeclarationEventPublisher;
 import dev.abacaxi.siscomexintegration.application.port.out.CustomsDeclarationRepository;
 import dev.abacaxi.siscomexintegration.application.port.out.SiscomexDuimpPort;
 import dev.abacaxi.siscomexintegration.application.service.ConsultCustomsDeclarationService;
@@ -57,15 +57,9 @@ public class UseCaseConfiguration {
 
     @Bean
     ReceiveDuimpStatusNotificationUseCase receiveDuimpStatusNotificationUseCase(
-            CustomsDeclarationRepository repository,
-            CustomsDeclarationEventPublisher eventPublisher,
-            SiscomexDuimpStatusMapper statusMapper
+            DuimpStatusNotificationPublisher publisher
     ) {
-        return new ReceiveDuimpStatusNotificationService(
-                repository,
-                eventPublisher,
-                statusMapper
-        );
+        return new ReceiveDuimpStatusNotificationService(publisher);
     }
 
     @Bean

@@ -6,6 +6,8 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -19,7 +21,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import tools.jackson.databind.json.JsonMapper;
 
-import dev.abacaxi.siscomexintegration.application.model.StatusNotificationResult;
 import dev.abacaxi.siscomexintegration.application.port.in.ReceiveDuimpStatusNotificationUseCase;
 import dev.abacaxi.siscomexintegration.domain.model.SiscomexWebhookNotificationStatus;
 import dev.abacaxi.siscomexintegration.infrastructure.persistence.entity.SiscomexWebhookNotificationEntity;
@@ -27,6 +28,9 @@ import dev.abacaxi.siscomexintegration.infrastructure.persistence.repository.Spr
 
 @ExtendWith(MockitoExtension.class)
 class SiscomexNotificationConsumerTest {
+
+    private static final Instant RECEIVED_AT =
+            Instant.parse("2026-12-13T13:59:00Z");
 
     private static final String PAYLOAD = """
             {
@@ -74,13 +78,14 @@ class SiscomexNotificationConsumerTest {
 
         consumer.consume(createMessage());
 
-        verify(receiveStatusNotification, never())
-                .receive(
-                        org.mockito.ArgumentMatchers.anyString(),
-                        org.mockito.ArgumentMatchers.anyString(),
-                        org.mockito.ArgumentMatchers.anyString(),
-                        org.mockito.ArgumentMatchers.anyString()
-                );
+        verify(receiveStatusNotification, never()).receive(
+                any(UUID.class),
+                any(Instant.class),
+                anyString(),
+                anyString(),
+                anyString(),
+                anyString()
+        );
 
         verify(repository, never()).save(notification);
 
@@ -96,14 +101,6 @@ class SiscomexNotificationConsumerTest {
 
         when(repository.findByIdForUpdate(notificationId))
                 .thenReturn(Optional.of(notification));
-
-        when(receiveStatusNotification.receive(
-                "TEST-DUIMP-001",
-                "0000",
-                "REGISTRADA_AGUARDANDO_CANAL",
-                "2026-12-13T14:00:00Z"
-        )).thenReturn(StatusNotificationResult.UPDATED);
-
         consumer.consume(createMessage());
 
         assertEquals(
@@ -112,6 +109,8 @@ class SiscomexNotificationConsumerTest {
         );
 
         verify(receiveStatusNotification).receive(
+                notificationId,
+                RECEIVED_AT,
                 "TEST-DUIMP-001",
                 "0000",
                 "REGISTRADA_AGUARDANDO_CANAL",
@@ -131,16 +130,16 @@ class SiscomexNotificationConsumerTest {
                 () -> consumer.consume(createMessage())
         );
 
-        verify(receiveStatusNotification, never())
-                .receive(
-                        org.mockito.ArgumentMatchers.anyString(),
-                        org.mockito.ArgumentMatchers.anyString(),
-                        org.mockito.ArgumentMatchers.anyString(),
-                        org.mockito.ArgumentMatchers.anyString()
-                );
+        verify(receiveStatusNotification, never()).receive(
+                any(UUID.class),
+                any(Instant.class),
+                anyString(),
+                anyString(),
+                anyString(),
+                anyString()
+        );
 
-        verify(repository, never())
-                .save(org.mockito.ArgumentMatchers.any());
+        verify(repository, never()).save(any());
     }
 
     private SiscomexWebhookNotificationEntity createNotification() {
@@ -149,7 +148,7 @@ class SiscomexNotificationConsumerTest {
                 "dimp-situacao-import",
                 "test-event-hash",
                 PAYLOAD,
-                Instant.parse("2026-12-13T13:59:00Z")
+                RECEIVED_AT
         );
     }
 

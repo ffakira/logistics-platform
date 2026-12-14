@@ -1,14 +1,16 @@
 package dev.abacaxi.siscomexintegration.application.port.in;
 
-import dev.abacaxi.siscomexintegration.application.model.StatusNotificationResult;
+import java.time.Instant;
+import java.util.UUID;
 
 public interface ReceiveDuimpStatusNotificationUseCase {
 
-    StatusNotificationResult receive(
+    void receive(
+            UUID notificationId,
+            Instant receivedAt,
             String declarationNumber,
             String version,
             String siscomexStatus,
             String occurredAt
     );
-
 }

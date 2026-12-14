@@ -12,7 +12,6 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import dev.abacaxi.siscomexintegration.application.event.SiscomexNotificationQueued;
-import dev.abacaxi.siscomexintegration.application.model.StatusNotificationResult;
 import dev.abacaxi.siscomexintegration.application.port.in.ReceiveDuimpStatusNotificationUseCase;
 import dev.abacaxi.siscomexintegration.infrastructure.persistence.entity.SiscomexWebhookNotificationEntity;
 import dev.abacaxi.siscomexintegration.infrastructure.persistence.repository.SpringDataSiscomexWebhookNotificationRepository;
@@ -89,20 +88,14 @@ public class SiscomexNotificationConsumer {
         String siscomexStatus = text(payload, "situacaoDuimp");
         String occurredAt = text(payload, "dataEvento");
 
-        StatusNotificationResult result = receiveStatusNotification.receive(
+        receiveStatusNotification.receive(
+                notification.getId(),
+                notification.getReceivedAt(),
                 declarationNumber,
                 version,
                 siscomexStatus,
                 occurredAt
         );
-
-        if (result == StatusNotificationResult.DECLARATION_NOT_FOUND
-                || result == StatusNotificationResult.UNKNOWN_STATUS) {
-            throw new IllegalStateException(
-                    "Siscomex status notification could not be applied: "
-                            + result
-            );
-        }
     }
 
     private String text(JsonNode root, String... path) {
