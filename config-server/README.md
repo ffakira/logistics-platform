@@ -70,8 +70,8 @@ The configuration directory contains the property files for the platform applica
 ```text
 config-repo/
 ├── api-gateway.properties
-├── shipment-service.properties
-└── custom-services.properties
+├── import-management-service.properties
+└── siscomex-integration-service.properties
 ```
 
 The Config Server resolves these files according to the requesting application's name and active profile.
@@ -91,8 +91,8 @@ Available application configuration:
 | Application | Endpoint |
 |---|---|
 | API Gateway | `GET /api-gateway/default` |
-| Shipment Service | `GET /shipment-service/default` |
-| Custom Services | `GET /custom-services/default` |
+| Shipment Service | `GET /import-management-service/default` |
+| Custom Services | `GET /siscomex-integration-service/default` |
 
 Local examples:
 
@@ -101,11 +101,11 @@ curl http://localhost:8888/api-gateway/default
 ```
 
 ```bash
-curl http://localhost:8888/shipment-service/default
+curl http://localhost:8888/import-management-service/default
 ```
 
 ```bash
-curl http://localhost:8888/custom-services/default
+curl http://localhost:8888/siscomex-integration-service/default
 ```
 
 Successful responses contain the resolved configuration property sources and associated metadata.
@@ -233,7 +233,7 @@ These items are future improvements, not existing capabilities.
 
 - [Configuration Repository](../config-repo/README.md)
 - [API Gateway](../api-gateway/README.md)
-- [Shipment Service](../shipment-service/README.md)
-- [Custom Services](../custom-services/README.md)
+- [Shipment Service](../import-management-service/README.md)
+- [Custom Services](../siscomex-integration-service/README.md)
 - [Discovery Server](../discovery-server/README.md)
 - [Project Overview](../README.md)

@@ -159,24 +159,24 @@ services:
       retries: 15
       start_period: 30s
 
-  shipment-service:
+  import-management-service:
     build:
       context: .
       dockerfile: Dockerfile
       args:
-        SERVICE: shipment-service
-    container_name: shipment-service
+        SERVICE: import-management-service
+    container_name: import-management-service
     environment:
       SPRING_CONFIG_IMPORT: optional:configserver:http://config-server:8888
       EUREKA_URL: http://discovery-server:8761/eureka/
       DATABASE_URL: jdbc:postgresql://postgres:5432/logistics
       DATABASE_USERNAME: logistics
       DATABASE_PASSWORD: logistics
-      CUSTOM_SERVICES_BASE_URL: http://custom-services:8082
+      CUSTOM_SERVICES_BASE_URL: http://siscomex-integration-service:8082
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-      SHIPMENT_SERVICE_CLIENT_SECRET: ${SHIPMENT_SERVICE_CLIENT_SECRET:?Set SHIPMENT_SERVICE_CLIENT_SECRET in root .env}
-      KAFKA_USERNAME: shipment-service
-      KAFKA_PASSWORD: ${SHIPMENT_SERVICE_KAFKA_PASSWORD:?Set SHIPMENT_SERVICE_KAFKA_PASSWORD in root .env}
+      IMPORT_MANAGEMENT_SERVICE_CLIENT_SECRET: ${IMPORT_MANAGEMENT_SERVICE_CLIENT_SECRET:?Set IMPORT_MANAGEMENT_SERVICE_CLIENT_SECRET in root .env}
+      KAFKA_USERNAME: import-management-service
+      KAFKA_PASSWORD: ${IMPORT_MANAGEMENT_SERVICE_KAFKA_PASSWORD:?Set IMPORT_MANAGEMENT_SERVICE_KAFKA_PASSWORD in root .env}
     depends_on:
       discovery-server:
         condition: service_healthy
@@ -187,15 +187,15 @@ services:
       kafka:
         condition: service_healthy
 
-  custom-services:
+  siscomex-integration-service:
     build:
       context: .
       dockerfile: Dockerfile
       args:
-        SERVICE: custom-services
-    container_name: custom-services
+        SERVICE: siscomex-integration-service
+    container_name: siscomex-integration-service
     env_file:
-      - ./custom-services/.env
+      - ./siscomex-integration-service/.env
     environment:
       SPRING_CONFIG_IMPORT: optional:configserver:http://config-server:8888
       EUREKA_URL: http://discovery-server:8761/eureka/
@@ -204,7 +204,7 @@ services:
       DATABASE_USERNAME: logistics
       DATABASE_PASSWORD: logistics
       SISCOMEX_BASE_URL: https://val.portalunico.siscomex.gov.br
-      KAFKA_USERNAME: custom-services
+      KAFKA_USERNAME: siscomex-integration-service
       KAFKA_PASSWORD: ${CUSTOM_SERVICES_KAFKA_PASSWORD:?Set CUSTOM_SERVICES_KAFKA_PASSWORD in root .env}
     depends_on:
       discovery-server:

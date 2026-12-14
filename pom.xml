@@ -23,9 +23,9 @@
     <modules>
         <module>api-gateway</module>
         <module>config-server</module>
-        <module>custom-services</module>
+        <module>siscomex-integration-service</module>
         <module>discovery-server</module>
-        <module>shipment-service</module>
+        <module>import-management-service</module>
     </modules>
 
     <properties>

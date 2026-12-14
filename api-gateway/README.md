@@ -87,10 +87,10 @@ config-repo/api-gateway.properties
 
 | Route ID | Path predicate | Destination |
 |---|---|---|
-| `shipment-service` | `/api/shipments/**` | `lb://shipment-service` |
-| `custom-services-webhooks` | `/api/webhooks/siscomex/**` | `lb://custom-services` |
-| `custom-services-declarations` | `/api/customs-declarations/**` | `lb://custom-services` |
-| `custom-services-admin` | `/api/admin/**` | `lb://custom-services` |
+| `import-management-service` | `/api/shipments/**` | `lb://import-management-service` |
+| `siscomex-integration-service-webhooks` | `/api/webhooks/siscomex/**` | `lb://siscomex-integration-service` |
+| `siscomex-integration-service-declarations` | `/api/customs-declarations/**` | `lb://siscomex-integration-service` |
+| `siscomex-integration-service-admin` | `/api/admin/**` | `lb://siscomex-integration-service` |
 
 The `lb://` scheme instructs Spring Cloud Gateway to resolve the destination through Spring Cloud LoadBalancer.
 
@@ -314,15 +314,15 @@ These endpoints are intended for development and operational inspection. Product
 The gateway uses logical service identifiers:
 
 ```text
-lb://shipment-service
-lb://custom-services
+lb://import-management-service
+lb://siscomex-integration-service
 ```
 
 The `lb://` scheme instructs Spring Cloud Gateway to resolve the destination through Spring Cloud LoadBalancer.
 
 Eureka provides the available service instances. This separates routing configuration from the physical location of backend instances.
 
-The gateway therefore does not need hardcoded shipment-service or custom-services container addresses.
+The gateway therefore does not need hardcoded import-management-service or siscomex-integration-service container addresses.
 
 ## Current Scope
 
@@ -368,5 +368,5 @@ These are planned improvements, not existing gateway capabilities.
 - [Logistics Platform](../README.md)
 - [Discovery Server](../discovery-server/README.md)
 - [Config Server](../config-server/README.md)
-- [Shipment Service](../shipment-service/README.md)
-- [Custom Services](../custom-services/README.md)
+- [Shipment Service](../import-management-service/README.md)
+- [Custom Services](../siscomex-integration-service/README.md)

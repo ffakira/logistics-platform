@@ -13,8 +13,8 @@ The architecture uses explicit service boundaries, domain-driven business rules,
 | Component | Responsibility |
 |---|---|
 | `api-gateway` | External HTTP entry point, request routing and JWT validation |
-| `shipment-service` | Shipment registration, lifecycle rules, tracking history and customs associations |
-| `custom-services` | Customs declarations, Siscomex integration, notification processing and customs events |
+| `import-management-service` | Shipment registration, lifecycle rules, tracking history and customs associations |
+| `siscomex-integration-service` | Customs declarations, Siscomex integration, notification processing and customs events |
 | `discovery-server` | Service registration and discovery using Netflix Eureka |
 | `config-server` | Centralised application configuration using Spring Cloud Config |
 | `keycloak` | Identity and access management, OAuth2 and JWT issuance |
@@ -128,9 +128,9 @@ logistics-platform/
 ├── api-gateway/
 ├── config-repo/
 ├── config-server/
-├── custom-services/
+├── siscomex-integration-service/
 ├── discovery-server/
-├── shipment-service/
+├── import-management-service/
 ├── keycloak/
 │   └── realm-import/
 ├── secrets/
@@ -159,8 +159,8 @@ The API Gateway is the external HTTP entry point and listens on port `8080`.
 | Config Server | `http://localhost:8888` | Host |
 | PostgreSQL | `localhost:5432` | Host |
 | Kafka | `localhost:29092` | Host, bound to loopback |
-| Shipment Service | `shipment-service:8081` | Internal Compose network |
-| Custom Services | `custom-services:8082` | Internal Compose network |
+| Shipment Service | `import-management-service:8081` | Internal Compose network |
+| Custom Services | `siscomex-integration-service:8082` | Internal Compose network |
 | Keycloak PostgreSQL | `keycloak-postgres:5432` | Internal Compose network |
 | Kafka internal listener | `kafka:9092` | Internal Compose network |
 
@@ -172,10 +172,10 @@ Routes are maintained in `config-repo/api-gateway.properties`.
 
 | Route | Destination | Purpose |
 |---|---|---|
-| `/api/shipments/**` | `lb://shipment-service` | Shipment operations |
-| `/api/webhooks/siscomex/**` | `lb://custom-services` | Siscomex webhook intake |
-| `/api/customs-declarations/**` | `lb://custom-services` | Customs declaration operations |
-| `/api/admin/**` | `lb://custom-services` | Administrative operations |
+| `/api/shipments/**` | `lb://import-management-service` | Shipment operations |
+| `/api/webhooks/siscomex/**` | `lb://siscomex-integration-service` | Siscomex webhook intake |
+| `/api/customs-declarations/**` | `lb://siscomex-integration-service` | Customs declaration operations |
+| `/api/admin/**` | `lb://siscomex-integration-service` | Administrative operations |
 
 The `lb://` scheme delegates service resolution to Spring Cloud LoadBalancer using Eureka.
 
@@ -247,8 +247,8 @@ Kafka uses SASL/SCRAM-SHA-512 authentication.
 
 The application services use separate Kafka credentials:
 
-- `shipment-service`
-- `custom-services`
+- `import-management-service`
+- `siscomex-integration-service`
 
 The local Kafka broker also uses configured ACL authorisation.
 
@@ -368,15 +368,15 @@ The root `.env` must provide:
 KEYCLOAK_DATABASE_PASSWORD
 KEYCLOAK_ADMIN_USERNAME
 KEYCLOAK_ADMIN_PASSWORD
-SHIPMENT_SERVICE_CLIENT_SECRET
-SHIPMENT_SERVICE_KAFKA_PASSWORD
+IMPORT_MANAGEMENT_SERVICE_CLIENT_SECRET
+IMPORT_MANAGEMENT_SERVICE_KAFKA_PASSWORD
 CUSTOM_SERVICES_KAFKA_PASSWORD
 ```
 
 Custom Services also loads:
 
 ```text
-custom-services/.env
+siscomex-integration-service/.env
 ```
 
 Provide the required Siscomex credentials and webhook configuration there.
@@ -414,11 +414,11 @@ docker compose ps
 Follow logs for a specific service:
 
 ```bash
-docker compose logs -f shipment-service
+docker compose logs -f import-management-service
 ```
 
 ```bash
-docker compose logs -f custom-services
+docker compose logs -f siscomex-integration-service
 ```
 
 Follow all service logs:
@@ -468,11 +468,11 @@ For example:
 ```
 
 ```bash
-./mvnw -f shipment-service/pom.xml clean package
+./mvnw -f import-management-service/pom.xml clean package
 ```
 
 ```bash
-./mvnw -f custom-services/pom.xml clean package
+./mvnw -f siscomex-integration-service/pom.xml clean package
 ```
 
 The same approach applies to Config Server and Discovery Server.
@@ -484,11 +484,11 @@ Run the test suite for each service independently.
 For example:
 
 ```bash
-./mvnw -f shipment-service/pom.xml test
+./mvnw -f import-management-service/pom.xml test
 ```
 
 ```bash
-./mvnw -f custom-services/pom.xml test
+./mvnw -f siscomex-integration-service/pom.xml test
 ```
 
 The current test coverage includes:
@@ -515,8 +515,8 @@ Architecture and implementation documentation is maintained under `docs/` and wi
 | [Persistence Architecture](docs/persistence.md) | Repository boundaries, domain/persistence separation, transactions and optimistic locking |
 | [Integration Roadmap](docs/roadmap/integrations.md) | Integration milestones, implementation status and remaining work |
 | [API Gateway](api-gateway/README.md) | Routing, discovery and gateway configuration |
-| [Shipment Service](shipment-service/README.md) | Shipment domain, API and customs event consumption |
-| [Custom Services](custom-services/README.md) | Customs declarations, Siscomex integration and event publishing |
+| [Shipment Service](import-management-service/README.md) | Shipment domain, API and customs event consumption |
+| [Custom Services](siscomex-integration-service/README.md) | Customs declarations, Siscomex integration and event publishing |
 | [Discovery Server](discovery-server/README.md) | Service registration and discovery |
 | [Config Server](config-server/README.md) | Centralised application configuration |
 

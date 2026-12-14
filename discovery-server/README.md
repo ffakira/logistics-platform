@@ -167,7 +167,7 @@ The registration contains information used by other services to locate the insta
 
 Applications can resolve registered services through their logical service identifiers rather than maintaining static host and port configurations.
 
-For example, the API Gateway can route shipment requests to the registered `shipment-service` application.
+For example, the API Gateway can route shipment requests to the registered `import-management-service` application.
 
 This allows service instances to change their network locations without requiring consumers to maintain hardcoded addresses.
 

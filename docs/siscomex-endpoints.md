@@ -8,7 +8,7 @@ Only the webhook endpoint needs to be reachable by Siscomex itself:
 
 | Method | Path | Gateway Route | Auth | Controller |
 |---|---|---|---|---|
-| `POST` | `/api/webhooks/siscomex/duimp` | `custom-services-webhooks` (`/api/webhooks/siscomex/**`) | Shared `secret` header (`permitAll()` at gateway/resource server) | `SiscomexDuimpWebhookController` |
+| `POST` | `/api/webhooks/siscomex/duimp` | `siscomex-integration-service-webhooks` (`/api/webhooks/siscomex/**`) | Shared `secret` header (`permitAll()` at gateway/resource server) | `SiscomexDuimpWebhookController` |
 
 ### Request & Security Details
 
@@ -22,7 +22,7 @@ Only the webhook endpoint needs to be reachable by Siscomex itself:
   - `401 Unauthorized` — missing or invalid `secret`.
   - `503 Service Unavailable` — webhook secret not configured.
 
-> **Edge / Reverse Proxy recommendation:** Only expose `POST /api/webhooks/siscomex/duimp` publicly without JWT (over HTTPS). Do not expose `custom-services` directly; route all external traffic through `api-gateway`.
+> **Edge / Reverse Proxy recommendation:** Only expose `POST /api/webhooks/siscomex/duimp` publicly without JWT (over HTTPS). Do not expose `siscomex-integration-service` directly; route all external traffic through `api-gateway`.
 
 ---
 
@@ -32,7 +32,7 @@ These endpoints wrap outbound Siscomex Portal Único calls and require a valid *
 
 ### DUIMP Consultation, Models & Diagnostics
 
-Base path: `/api/customs-declarations` (routed by `custom-services-declarations`: `/api/customs-declarations/**`)
+Base path: `/api/customs-declarations` (routed by `siscomex-integration-service-declarations`: `/api/customs-declarations/**`)
 
 | Method | Path | Parameters | Purpose |
 |---|---|---|---|
@@ -52,7 +52,7 @@ Related declaration registry endpoints in `CustomsDeclarationController`:
 
 ### CCT Aquaviário
 
-Base path: `/api/cct/aquaviary` (routed by `custom-services-cct`: `/api/cct/**`)
+Base path: `/api/cct/aquaviary` (routed by `siscomex-integration-service-cct`: `/api/cct/**`)
 
 | Method | Path | Parameters | Purpose |
 |---|---|---|---|
@@ -62,7 +62,7 @@ Base path: `/api/cct/aquaviary` (routed by `custom-services-cct`: `/api/cct/**`)
 
 ## 3. Not Exposed Externally
 
-- **Direct `custom-services` port:** Keep internal to the Docker/cluster network; only `api-gateway` should be exposed.
+- **Direct `siscomex-integration-service` port:** Keep internal to the Docker/cluster network; only `api-gateway` should be exposed.
 - **Actuator endpoints:** Keep `/actuator/**` internal (except `/actuator/health` if needed by a load balancer).
 - **Outbound-only client methods:** `SiscomexDuimpClient` also implements DUIMP registration (`REGISTRATION_PATH`), which is not currently exposed via an HTTP controller.
 
@@ -71,7 +71,7 @@ Base path: `/api/cct/aquaviary` (routed by `custom-services-cct`: `/api/cct/**`)
 ## 4. Lifecycle Coverage (Full-Cycle Status)
 
 - **Implemented end-to-end:**
-  - **Inbound status sync:** `POST /api/webhooks/siscomex/duimp` → persisted & queued to Kafka → `SiscomexNotificationConsumer` → `ReceiveDuimpStatusNotificationService` → `CustomsDeclarationStatusChanged` → `shipment-service` (`CustomsDeclarationEventListener` / `ProcessCustomsDeclarationStatusChangedService`).
+  - **Inbound status sync:** `POST /api/webhooks/siscomex/duimp` → persisted & queued to Kafka → `SiscomexNotificationConsumer` → `ReceiveDuimpStatusNotificationService` → `CustomsDeclarationStatusChanged` → `import-management-service` (`CustomsDeclarationEventListener` / `ProcessCustomsDeclarationStatusChangedService`).
   - **Outbound read/diagnostics:** DUIMP consultation, DUIMP models (full, items, registration), DUIMP diagnostics, and CCT Aquaviário stock.
 - **Gaps (not yet exposed via HTTP):**
   - **Siscomex DUIMP registration:** `SiscomexDuimpPort.requestRegistration(...)` / `SiscomexDuimpClient.requestRegistration(...)` exist, but no application service or controller calls them yet (`POST /api/customs-declarations` only registers declarations locally).
