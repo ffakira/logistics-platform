@@ -131,12 +131,21 @@ public class CustomsDeclarationConsultationController {
                 .body(response);
     }
 
-    @PostMapping("/siscomex/{number}/{version}/diagnostics")
+    @PostMapping(
+            value = "/siscomex/{number}/{version}/diagnostics",
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE
+    )
     public ResponseEntity<String> requestDiagnostic(
             @PathVariable String number,
-            @PathVariable String version
+            @PathVariable String version,
+            @RequestBody String requestBody
     ) {
-        String response = siscomexDuimpPort.requestDiagnostic(number, version);
+        String response = siscomexDuimpPort.requestDiagnostic(
+                number,
+                version,
+                requestBody
+        );
 
         return ResponseEntity.accepted()
                 .contentType(MediaType.APPLICATION_JSON)
@@ -150,7 +159,7 @@ public class CustomsDeclarationConsultationController {
     ) {
         String response = siscomexDuimpPort.getDiagnostic(number, version);
 
-        return ResponseEntity.accepted()
+        return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(response);
     }

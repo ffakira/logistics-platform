@@ -3,82 +3,62 @@ package dev.abacaxi.siscomexintegration.application.service;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.time.Instant;
 import java.util.HexFormat;
 import java.util.UUID;
 
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.transaction.annotation.Transactional;
-
-import tools.jackson.databind.json.JsonMapper;
-
-import dev.abacaxi.siscomexintegration.application.event.SiscomexNotificationQueued;
 import dev.abacaxi.siscomexintegration.application.port.in.ReceiveSiscomexWebhookNotificationUseCase;
-import dev.abacaxi.siscomexintegration.infrastructure.persistence.entity.OutboxEventEntity;
-import dev.abacaxi.siscomexintegration.infrastructure.persistence.repository.SpringDataOutboxEventRepository;
-import dev.abacaxi.siscomexintegration.infrastructure.persistence.repository.SpringDataSiscomexWebhookNotificationRepository;
 
 public class ReceiveSiscomexWebhookNotificationService
         implements ReceiveSiscomexWebhookNotificationUseCase {
 
-    private final SpringDataSiscomexWebhookNotificationRepository inboxRepository;
-    private final SpringDataOutboxEventRepository outboxRepository;
-    private final JsonMapper jsonMapper;
-    private final String topic;
+    private final PersistSiscomexWebhookNotificationService persistenceService;
+    private final ProcessSiscomexWebhookNotificationService processingService;
+    private final RecordSiscomexNotificationFailureService failureService;
 
     public ReceiveSiscomexWebhookNotificationService(
-            SpringDataSiscomexWebhookNotificationRepository inboxRepository,
-            SpringDataOutboxEventRepository outboxRepository,
-            JsonMapper jsonMapper,
-            @Value("${customs.events.siscomex-notifications-topic}")
-            String topic
+            PersistSiscomexWebhookNotificationService persistenceService,
+            ProcessSiscomexWebhookNotificationService processingService,
+            RecordSiscomexNotificationFailureService failureService
     ) {
-        this.inboxRepository = inboxRepository;
-        this.outboxRepository = outboxRepository;
-        this.jsonMapper = jsonMapper;
-        this.topic = topic;
+        this.persistenceService = persistenceService;
+        this.processingService = processingService;
+        this.failureService = failureService;
     }
 
     @Override
-    @Transactional
     public boolean receive(String eventType, String payload) {
         String eventHash = sha256(eventType + "\n" + payload);
-        UUID notificationId = UUID.randomUUID();
-        Instant receivedAt = Instant.now();
 
-        int inserted = inboxRepository.insertIfAbsent(
-                notificationId,
+        UUID notificationId = persistenceService.persist(
                 eventType,
                 eventHash,
-                payload,
-                receivedAt
+                payload
         );
 
-        if (inserted == 0) {
-            return false;
-        }
-
         try {
-            String eventPayload = jsonMapper.writeValueAsString(
-                    new SiscomexNotificationQueued(notificationId)
-            );
+            return processingService.process(notificationId);
+        } catch (RuntimeException exception) {
+            try {
+                failureService.record(
+                        notificationId,
+                        failureReason(exception)
+                );
+            } catch (RuntimeException recordingException) {
+                exception.addSuppressed(recordingException);
+            }
 
-            outboxRepository.save(new OutboxEventEntity(
-                    notificationId,
-                    notificationId,
-                    topic,
-                    notificationId.toString(),
-                    eventPayload,
-                    receivedAt
-            ));
-
-            return true;
-        } catch (Exception exception) {
-            throw new IllegalStateException(
-                    "Could not persist Siscomex notification outbox event",
-                    exception
-            );
+            throw exception;
         }
+    }
+
+    private String failureReason(RuntimeException exception) {
+        String message = exception.getMessage();
+
+        if (message == null || message.isBlank()) {
+            return exception.getClass().getSimpleName();
+        }
+
+        return exception.getClass().getSimpleName() + ": " + message;
     }
 
     private String sha256(String value) {

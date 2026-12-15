@@ -9,7 +9,6 @@ import dev.abacaxi.siscomexintegration.application.port.in.ReceiveDuimpStatusNot
 import dev.abacaxi.siscomexintegration.application.port.in.ReceiveSiscomexWebhookNotificationUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.RegisterCustomsDeclarationUseCase;
 import dev.abacaxi.siscomexintegration.application.port.out.CustomsDeclarationConsultationRepository;
-import dev.abacaxi.siscomexintegration.application.port.out.CustomsDeclarationEventPublisher;
 import dev.abacaxi.siscomexintegration.application.port.out.CustomsDeclarationRepository;
 import dev.abacaxi.siscomexintegration.application.port.out.SiscomexDuimpPort;
 import dev.abacaxi.siscomexintegration.application.service.ConsultCustomsDeclarationService;
@@ -17,17 +16,15 @@ import dev.abacaxi.siscomexintegration.application.service.CreateDuimpDraftServi
 import dev.abacaxi.siscomexintegration.application.service.GetDuimpItemsModelService;
 import dev.abacaxi.siscomexintegration.application.service.GetDuimpModelService;
 import dev.abacaxi.siscomexintegration.application.service.GetDuimpRegistrationModelService;
+import dev.abacaxi.siscomexintegration.application.service.PersistSiscomexWebhookNotificationService;
+import dev.abacaxi.siscomexintegration.application.service.ProcessSiscomexWebhookNotificationService;
 import dev.abacaxi.siscomexintegration.application.service.ReceiveDuimpStatusNotificationService;
 import dev.abacaxi.siscomexintegration.application.service.ReceiveSiscomexWebhookNotificationService;
+import dev.abacaxi.siscomexintegration.application.service.RecordSiscomexNotificationFailureService;
 import dev.abacaxi.siscomexintegration.application.service.RegisterCustomsDeclarationService;
-import dev.abacaxi.siscomexintegration.infrastructure.persistence.repository.SpringDataOutboxEventRepository;
-import dev.abacaxi.siscomexintegration.infrastructure.persistence.repository.SpringDataSiscomexWebhookNotificationRepository;
 import dev.abacaxi.siscomexintegration.infrastructure.siscomex.duimp.mapper.SiscomexDuimpStatusMapper;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-
-import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Configures application use-case implementations and their dependencies.
@@ -60,12 +57,10 @@ public class UseCaseConfiguration {
     @Bean
     ReceiveDuimpStatusNotificationUseCase receiveDuimpStatusNotificationUseCase(
             CustomsDeclarationRepository repository,
-            CustomsDeclarationEventPublisher eventPublisher,
             SiscomexDuimpStatusMapper statusMapper
     ) {
         return new ReceiveDuimpStatusNotificationService(
                 repository,
-                eventPublisher,
                 statusMapper
         );
     }
@@ -100,16 +95,14 @@ public class UseCaseConfiguration {
 
     @Bean
     ReceiveSiscomexWebhookNotificationUseCase receiveSiscomexWebhookNotificationUseCase(
-            SpringDataSiscomexWebhookNotificationRepository inboxRepository,
-            SpringDataOutboxEventRepository outboxRepository,
-            JsonMapper jsonMapper,
-            @Value("${customs.events.siscomex-notifications-topic}") String topic
+            PersistSiscomexWebhookNotificationService persistenceService,
+            ProcessSiscomexWebhookNotificationService processingService,
+            RecordSiscomexNotificationFailureService failureService
     ) {
-        return new ReceiveSiscomexWebhookNotificationService(
-                inboxRepository,
-                outboxRepository,
-                jsonMapper,
-                topic
-        );
+    return new ReceiveSiscomexWebhookNotificationService(
+            persistenceService,
+            processingService,
+            failureService
+    );
     }
 }
