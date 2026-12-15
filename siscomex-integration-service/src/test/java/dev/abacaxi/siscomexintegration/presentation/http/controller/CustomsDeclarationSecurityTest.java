@@ -3,6 +3,21 @@ package dev.abacaxi.siscomexintegration.presentation.http.controller;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.junit.jupiter.api.Test;
+import static org.mockito.Mockito.when;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
 import dev.abacaxi.siscomexintegration.application.port.in.ConsultCustomsDeclarationUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.CreateDuimpDraftUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.GetDuimpItemsModelUseCase;
@@ -10,31 +25,17 @@ import dev.abacaxi.siscomexintegration.application.port.in.GetDuimpModelUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.GetDuimpRegistrationModelUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.RegisterCustomsDeclarationUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.SaveDuimpItemsUseCase;
+import dev.abacaxi.siscomexintegration.application.port.in.SiscomexCatpUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.UpdateDuimpItemsUseCase;
 import dev.abacaxi.siscomexintegration.application.port.out.CustomsDeclarationRepository;
 import dev.abacaxi.siscomexintegration.application.port.out.SiscomexDuimpPort;
 import dev.abacaxi.siscomexintegration.infrastructure.security.SecurityConfiguration;
 import dev.abacaxi.siscomexintegration.infrastructure.security.ServiceAuthorization;
 
-import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.context.annotation.Import;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.test.context.TestPropertySource;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.web.servlet.MockMvc;
-
-import static org.mockito.Mockito.when;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
 @WebMvcTest(controllers = {
         CustomsDeclarationController.class,
-        CustomsDeclarationConsultationController.class
+        CustomsDeclarationConsultationController.class,
+        SiscomexCatpController.class
 })
 @TestPropertySource(properties = {
         "spring.cloud.config.enabled=false",
@@ -92,6 +93,9 @@ class CustomsDeclarationSecurityTest {
 
     @MockitoBean
     private UpdateDuimpItemsUseCase updateDuimpItemsUseCase;
+
+    @MockitoBean
+    private SiscomexCatpUseCase siscomexCatpUseCase;
 
     @Test
     void shouldRejectUnauthenticatedDeclarationRead() throws Exception {
@@ -199,6 +203,33 @@ class CustomsDeclarationSecurityTest {
                 )
                         .param("version", "0000")
                         .with(jwt().jwt(token -> token.claim("azp", USER_CLIENT))))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void shouldRejectUnauthenticatedCatpProductSearch() throws Exception {
+        mockMvc.perform(get("/api/siscomex/catp/products"))
+                .andExpect(status().isUnauthorized());
+    }
+    
+    @Test
+    void shouldRejectUnknownClientCatpProductSearch() throws Exception {
+        mockMvc.perform(get("/api/siscomex/catp/products")
+                        .with(jwt().jwt(token ->
+                                token.claim("azp", "unknown-client")
+                        )))
+                .andExpect(status().isForbidden());
+    }
+    
+    @Test
+    void shouldAllowUserCatpProductSearch() throws Exception {
+        when(siscomexCatpUseCase.searchProducts(org.mockito.ArgumentMatchers.anyMap()))
+                .thenReturn("{\"produtos\":[]}");
+    
+        mockMvc.perform(get("/api/siscomex/catp/products")
+                        .with(jwt().jwt(token ->
+                                token.claim("azp", USER_CLIENT)
+                        )))
                 .andExpect(status().isOk());
     }
 }

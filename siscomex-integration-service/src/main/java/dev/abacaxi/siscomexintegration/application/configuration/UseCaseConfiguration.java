@@ -1,5 +1,8 @@
 package dev.abacaxi.siscomexintegration.application.configuration;
 
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
 import dev.abacaxi.siscomexintegration.application.port.in.ConsultCustomsDeclarationUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.CreateDuimpDraftUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.GetDuimpItemsModelUseCase;
@@ -9,9 +12,11 @@ import dev.abacaxi.siscomexintegration.application.port.in.ReceiveDuimpStatusNot
 import dev.abacaxi.siscomexintegration.application.port.in.ReceiveSiscomexWebhookNotificationUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.RegisterCustomsDeclarationUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.SaveDuimpItemsUseCase;
+import dev.abacaxi.siscomexintegration.application.port.in.SiscomexCatpUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.UpdateDuimpItemsUseCase;
 import dev.abacaxi.siscomexintegration.application.port.out.CustomsDeclarationConsultationRepository;
 import dev.abacaxi.siscomexintegration.application.port.out.CustomsDeclarationRepository;
+import dev.abacaxi.siscomexintegration.application.port.out.SiscomexCatpPort;
 import dev.abacaxi.siscomexintegration.application.port.out.SiscomexDuimpPort;
 import dev.abacaxi.siscomexintegration.application.service.ConsultCustomsDeclarationService;
 import dev.abacaxi.siscomexintegration.application.service.CreateDuimpDraftService;
@@ -25,10 +30,9 @@ import dev.abacaxi.siscomexintegration.application.service.ReceiveSiscomexWebhoo
 import dev.abacaxi.siscomexintegration.application.service.RecordSiscomexNotificationFailureService;
 import dev.abacaxi.siscomexintegration.application.service.RegisterCustomsDeclarationService;
 import dev.abacaxi.siscomexintegration.application.service.SaveDuimpItemsService;
+import dev.abacaxi.siscomexintegration.application.service.SiscomexCatpService;
 import dev.abacaxi.siscomexintegration.application.service.UpdateDuimpItemsService;
 import dev.abacaxi.siscomexintegration.infrastructure.siscomex.duimp.mapper.SiscomexDuimpStatusMapper;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
 
 /**
  * Configures application use-case implementations and their dependencies.
@@ -117,10 +121,17 @@ public class UseCaseConfiguration {
             ProcessSiscomexWebhookNotificationService processingService,
             RecordSiscomexNotificationFailureService failureService
     ) {
-    return new ReceiveSiscomexWebhookNotificationService(
-            persistenceService,
-            processingService,
-            failureService
-    );
+        return new ReceiveSiscomexWebhookNotificationService(
+                persistenceService,
+                processingService,
+                failureService
+        );
+    }
+
+    @Bean
+    SiscomexCatpUseCase siscomexCatpUseCase(
+            SiscomexCatpPort siscomexCatpPort
+    ) {
+        return new SiscomexCatpService(siscomexCatpPort);
     }
 }
