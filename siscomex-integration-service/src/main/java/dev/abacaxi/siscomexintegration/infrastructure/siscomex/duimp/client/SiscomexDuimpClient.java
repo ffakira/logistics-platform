@@ -301,10 +301,28 @@ public class SiscomexDuimpClient {
 
     public String getDuimpItemsModel(
             String numeroDuimp,
-            String versaoDuimp
+            String versaoDuimp,
+            int initialItem,
+            int pageSize
     ) {
+        if (initialItem < 1) {
+                throw new IllegalArgumentException(
+                        "initialItem must be greater than or equal to 1"
+                );
+        }
+
+        if (pageSize < 1 || pageSize > 100) {
+                throw new IllegalArgumentException(
+                        "pageSize must be between 1 and 100"
+                );
+        }
+
         return restClient.get()
-                .uri(ITEMS_MODEL_PATH, numeroDuimp, versaoDuimp)
+                .uri(uriBuilder -> uriBuilder
+                        .path(ITEMS_MODEL_PATH)
+                        .queryParam("inicial", initialItem)
+                        .queryParam("tamanho", pageSize)
+                        .build(numeroDuimp, versaoDuimp))
                 .accept(MediaType.APPLICATION_JSON)
                 .retrieve()
                 .body(String.class);

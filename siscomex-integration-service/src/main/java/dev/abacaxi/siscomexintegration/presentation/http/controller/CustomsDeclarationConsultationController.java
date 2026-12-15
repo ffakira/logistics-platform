@@ -2,13 +2,6 @@ package dev.abacaxi.siscomexintegration.presentation.http.controller;
 
 import java.util.UUID;
 
-import dev.abacaxi.siscomexintegration.application.exception.CustomsDeclarationNotFoundException;
-import dev.abacaxi.siscomexintegration.application.port.in.ConsultCustomsDeclarationUseCase;
-import dev.abacaxi.siscomexintegration.application.port.in.CreateDuimpDraftUseCase;
-import dev.abacaxi.siscomexintegration.application.port.in.GetDuimpItemsModelUseCase;
-import dev.abacaxi.siscomexintegration.application.port.in.GetDuimpModelUseCase;
-import dev.abacaxi.siscomexintegration.application.port.in.GetDuimpRegistrationModelUseCase;
-import dev.abacaxi.siscomexintegration.application.port.out.SiscomexDuimpPort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -17,17 +10,42 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.client.HttpStatusCodeException;
 
+import dev.abacaxi.siscomexintegration.application.exception.CustomsDeclarationNotFoundException;
+import dev.abacaxi.siscomexintegration.application.port.in.ConsultCustomsDeclarationUseCase;
+import dev.abacaxi.siscomexintegration.application.port.in.CreateDuimpDraftUseCase;
+import dev.abacaxi.siscomexintegration.application.port.in.GetDuimpItemsModelUseCase;
+import dev.abacaxi.siscomexintegration.application.port.in.GetDuimpModelUseCase;
+import dev.abacaxi.siscomexintegration.application.port.in.GetDuimpRegistrationModelUseCase;
+import dev.abacaxi.siscomexintegration.application.port.in.SaveDuimpItemsUseCase;
+import dev.abacaxi.siscomexintegration.application.port.in.UpdateDuimpItemsUseCase;
+import dev.abacaxi.siscomexintegration.application.port.out.SiscomexDuimpPort;
+
 /**
- * HTTP endpoints for customs declaration consultation and Siscomex DUIMP
+ * REST controller for customs declaration consultation and Siscomex DUIMP
  * operations.
  *
- * <p>DUIMP operations are executed through the IMPEXP integration.
+ * <p>Exposes application-level endpoints for:
+ * <ul>
+ *     <li>Consulting customs declarations stored by the application.</li>
+ *     <li>Creating DUIMP drafts through the Siscomex IMPEXP API.</li>
+ *     <li>Retrieving DUIMP models and registration models.</li>
+ *     <li>Consulting registered DUIMPs, their items and calculated values.</li>
+ *     <li>Requesting and retrieving DUIMP diagnostic information.</li>
+ * </ul>
+ *
+ * <p>All endpoints require an authenticated service user.
+ *
+ * <p>Official Siscomex API specification:
+ * <a href="https://docs.portalunico.siscomex.gov.br/api/dimp/intervenientes-privados.json">
+ * Siscomex IMPEXP - Intervenientes Privados
+ * </a>
  */
 @RestController
 @RequestMapping("/api/customs-declarations")
@@ -39,6 +57,8 @@ public class CustomsDeclarationConsultationController {
     private final GetDuimpModelUseCase getDuimpModel;
     private final GetDuimpItemsModelUseCase getDuimpItemsModel;
     private final GetDuimpRegistrationModelUseCase getDuimpRegistrationModel;
+    private final SaveDuimpItemsUseCase saveDuimpItems;
+    private final UpdateDuimpItemsUseCase updateDuimpItems;
     private final SiscomexDuimpPort siscomexDuimpPort;
 
     public CustomsDeclarationConsultationController(
@@ -47,6 +67,8 @@ public class CustomsDeclarationConsultationController {
             GetDuimpModelUseCase getDuimpModel,
             GetDuimpItemsModelUseCase getDuimpItemsModel,
             GetDuimpRegistrationModelUseCase getDuimpRegistrationModel,
+            SaveDuimpItemsUseCase saveDuimpItems,
+            UpdateDuimpItemsUseCase updateDuimpItems,
             SiscomexDuimpPort siscomexDuimpPort
     ) {
         this.consultCustomsDeclaration = consultCustomsDeclaration;
@@ -54,9 +76,18 @@ public class CustomsDeclarationConsultationController {
         this.getDuimpModel = getDuimpModel;
         this.getDuimpItemsModel = getDuimpItemsModel;
         this.getDuimpRegistrationModel = getDuimpRegistrationModel;
+        this.saveDuimpItems = saveDuimpItems;
+        this.updateDuimpItems = updateDuimpItems;
         this.siscomexDuimpPort = siscomexDuimpPort;
     }
 
+    /**
+     * Consults a customs declaration managed by the application.
+     *
+     * @param id      internal customs declaration identifier
+     * @param version declaration version
+     * @return HTTP 200 with the declaration JSON representation
+     */
     @GetMapping("/{id}/consult")
     public ResponseEntity<String> consult(
             @PathVariable UUID id,
@@ -70,12 +101,13 @@ public class CustomsDeclarationConsultationController {
     }
 
     /**
-     * Creates a DUIMP draft through the Siscomex IMPEXP API.
+     * Creates a new DUIMP draft in Siscomex.
      *
-     * <p>The request body follows the {@code DuimpCover} schema documented
-     * in the
-     * <a href="https://docs.portalunico.siscomex.gov.br/api/dimp/intervenientes-privados.json">
-     * official Siscomex Swagger specification</a>.
+     * <p>Corresponds to the Siscomex operation:
+     * {@code POST /duimp-api/api/ext/duimp}.
+     *
+     * <p>The request body must follow the DUIMP cover schema defined in the
+     * official Siscomex Swagger specification.
      *
      * @param requestBody JSON representation of the DUIMP cover
      * @return HTTP 201 with the Siscomex creation response
@@ -95,6 +127,15 @@ public class CustomsDeclarationConsultationController {
                 .body(response);
     }
 
+    /**
+     * Retrieves the DUIMP model for a given declaration and version.
+     *
+     * <p>Corresponds to the Siscomex model consultation API.
+     *
+     * @param number DUIMP number
+     * @param version DUIMP version
+     * @return HTTP 200 with the DUIMP model JSON
+     */
     @GetMapping("/siscomex/model")
     public ResponseEntity<String> getModel(
             @RequestParam String number,
@@ -107,18 +148,46 @@ public class CustomsDeclarationConsultationController {
                 .body(response);
     }
 
+    /**
+     * Retrieves the item model for a DUIMP.
+     *
+     * <p>Supports pagination through the initial item number and page size.
+     *
+     * @param number DUIMP number
+     * @param version DUIMP version
+     * @param initialItem first item to retrieve (1-based)
+     * @param pageSize maximum number of items to retrieve
+     * @return HTTP 200 with the DUIMP item model JSON
+     */
     @GetMapping("/siscomex/model/items")
     public ResponseEntity<String> getItemsModel(
             @RequestParam String number,
-            @RequestParam String version
+            @RequestParam String version,
+            @RequestParam int initialItem,
+            @RequestParam int pageSize
     ) {
-        String response = getDuimpItemsModel.getModel(number, version);
+        String response = getDuimpItemsModel.getModel(
+                number,
+                version,
+                initialItem,
+                pageSize
+        );
 
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(response);
     }
 
+    /**
+     * Retrieves the registration model for a DUIMP.
+     *
+     * <p>The registration model provides registration-related information
+     * associated with the declaration.
+     *
+     * @param number DUIMP number
+     * @param version DUIMP version
+     * @return HTTP 200 with the registration model JSON
+     */
     @GetMapping("/siscomex/model/registration")
     public ResponseEntity<String> getRegistrationModel(
             @RequestParam String number,
@@ -131,6 +200,20 @@ public class CustomsDeclarationConsultationController {
                 .body(response);
     }
 
+    /**
+     * Requests diagnostic processing for a DUIMP.
+     *
+     * <p>Corresponds to the Siscomex operation:
+     * {@code POST /duimp/{numero-duimp}/{versao-duimp}/diagnosticos}.
+     *
+     * <p>The request body must follow the diagnostic request schema
+     * specified by Siscomex.
+     *
+     * @param number DUIMP number
+     * @param version DUIMP version
+     * @param requestBody diagnostic request JSON
+     * @return HTTP 202 Accepted with the Siscomex response
+     */
     @PostMapping(
             value = "/siscomex/{number}/{version}/diagnostics",
             consumes = MediaType.APPLICATION_JSON_VALUE,
@@ -152,8 +235,18 @@ public class CustomsDeclarationConsultationController {
                 .body(response);
     }
 
+    /**
+     * Retrieves the diagnostic information associated with a DUIMP.
+     *
+     * <p>Corresponds to the Siscomex operation:
+     * {@code GET /duimp/{numero-duimp}/{versao-duimp}/diagnosticos}.
+     *
+     * @param number DUIMP number
+     * @param version DUIMP version
+     * @return HTTP 200 with the diagnostic JSON
+     */
     @GetMapping("/siscomex/{number}/{version}/diagnostics")
-    public ResponseEntity<String> getDianostic(
+    public ResponseEntity<String> getDiagnostic(
             @PathVariable String number,
             @PathVariable String version
     ) {
@@ -164,6 +257,196 @@ public class CustomsDeclarationConsultationController {
                 .body(response);
     }
 
+    /**
+     * Retrieves a registered DUIMP.
+     *
+     * <p>Corresponds to the Siscomex operation:
+     * {@code GET /duimp/{numero-duimp}/{versao-duimp}}.
+     *
+     * <p>Availability depends on the declaration's current workflow state.
+     *
+     * @param number DUIMP number
+     * @param version DUIMP version
+     * @return HTTP 200 with the registered DUIMP JSON
+     */
+    @GetMapping("/siscomex/{number}/{version}")
+    public ResponseEntity<String> getRegisteredDuimp(
+            @PathVariable String number,
+            @PathVariable String version
+    ) {
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(siscomexDuimpPort.findRegisteredDuimp(number, version));
+    }
+
+    /**
+     * Retrieves calculated values for a DUIMP.
+     *
+     * <p>Corresponds to the Siscomex operation:
+     * {@code GET /duimp/{numero-duimp}/{versao-duimp}/valores-calculados}.
+     *
+     * <p>Calculated values depend on the declaration and its items containing
+     * sufficient valid information for the Siscomex calculation process.
+     *
+     * @param number DUIMP number
+     * @param version DUIMP version
+     * @return HTTP 200 with the calculated values JSON
+     */
+    @GetMapping("/siscomex/{number}/{version}/calculated-values")
+    public ResponseEntity<String> getCalculatedValues(
+            @PathVariable String number,
+            @PathVariable String version
+    ) {
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(siscomexDuimpPort.getCalculatedValues(number, version));
+    }
+
+    /**
+     * Retrieves the items belonging to a DUIMP.
+     *
+     * <p>Corresponds to the Siscomex operation:
+     * {@code GET /duimp/{numero-duimp}/{versao-duimp}/itens}.
+     *
+     * <p>Results are paginated using the initial item number and page size.
+     *
+     * @param number DUIMP number
+     * @param version DUIMP version
+     * @param initialItem first item to retrieve (defaults to 1)
+     * @param pageSize maximum number of items (defaults to 100)
+     * @return HTTP 200 with the DUIMP items JSON
+     */
+    /**
+     * Initially saves item data for a DUIMP draft.
+     *
+     * <p>Corresponds to Siscomex:
+     * {@code POST /duimp/{numero-duimp}/{versao-duimp}/itens}.
+     *
+     * @param number DUIMP number
+     * @param version DUIMP version
+     * @param requestBody JSON representation of the items
+     * @return HTTP 200 with the Siscomex response
+     */
+    @PostMapping(
+            value = "/siscomex/{number}/{version}/items",
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public ResponseEntity<String> saveDuimpItems(
+            @PathVariable String number,
+            @PathVariable String version,
+            @RequestBody String requestBody
+    ) {
+        String response = saveDuimpItems.save(number, version, requestBody);
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(response);
+    }
+
+    /**
+     * Updates previously saved item data for a DUIMP draft.
+     *
+     * <p>Corresponds to Siscomex:
+     * {@code PUT /duimp/{numero-duimp}/{versao-duimp}/itens}.
+     *
+     * @param number DUIMP number
+     * @param version DUIMP version
+     * @param requestBody JSON representation of the items
+     * @return HTTP 200 with the Siscomex response
+     */
+    @PutMapping(
+            value = "/siscomex/{number}/{version}/items",
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public ResponseEntity<String> updateDuimpItems(
+            @PathVariable String number,
+            @PathVariable String version,
+            @RequestBody String requestBody
+    ) {
+        String response = updateDuimpItems.update(number, version, requestBody);
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(response);
+    }
+
+    @GetMapping("/siscomex/{number}/{version}/items")
+    public ResponseEntity<String> getDuimpItems(
+            @PathVariable String number,
+            @PathVariable String version,
+            @RequestParam(defaultValue = "1") int initialItem,
+            @RequestParam(defaultValue = "100") int pageSize
+    ) {
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(siscomexDuimpPort.getDuimpItems(
+                        number,
+                        version,
+                        initialItem,
+                        pageSize
+                ));
+    }
+
+    /**
+     * Retrieves an individual item belonging to a DUIMP.
+     *
+     * <p>Corresponds to the Siscomex operation:
+     * {@code GET /duimp/{numero-duimp}/{versao-duimp}/itens/{numero-item}}.
+     *
+     * @param number DUIMP number
+     * @param version DUIMP version
+     * @param itemNumber item number within the DUIMP
+     * @return HTTP 200 with the requested item JSON
+     */
+    @GetMapping("/siscomex/{number}/{version}/items/{itemNumber}")
+    public ResponseEntity<String> getDuimpItem(
+            @PathVariable String number,
+            @PathVariable String version,
+            @PathVariable String itemNumber
+    ) {
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(siscomexDuimpPort.getDuimpItem(
+                        number,
+                        version,
+                        itemNumber
+                ));
+    }
+
+    /**
+     * Retrieves calculated values for an individual DUIMP item.
+     *
+     * <p>Corresponds to the Siscomex operation:
+     * {@code GET /duimp/{numero-duimp}/{versao-duimp}/itens/{numero-item}/valores-calculados}.
+     *
+     * @param number DUIMP number
+     * @param version DUIMP version
+     * @param itemNumber item number within the DUIMP
+     * @return HTTP 200 with the item's calculated values JSON
+     */
+    @GetMapping("/siscomex/{number}/{version}/items/{itemNumber}/calculated-values")
+    public ResponseEntity<String> getCalculatedItemValues(
+            @PathVariable String number,
+            @PathVariable String version,
+            @PathVariable String itemNumber
+    ) {
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(siscomexDuimpPort.getCalculatedItemValues(
+                        number,
+                        version,
+                        itemNumber
+                ));
+    }
+
+    /**
+     * Handles missing customs declarations.
+     *
+     * @param exception exception raised when a declaration cannot be found
+     * @return HTTP 404 with the exception message
+     */
     @ExceptionHandler(CustomsDeclarationNotFoundException.class)
     public ResponseEntity<String> handleNotFound(
             CustomsDeclarationNotFoundException exception
@@ -172,6 +455,12 @@ public class CustomsDeclarationConsultationController {
                 .body(exception.getMessage());
     }
 
+    /**
+     * Handles invalid request arguments.
+     *
+     * @param exception exception containing the validation error
+     * @return HTTP 400 with the exception message
+     */
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<String> handleBadRequest(
             IllegalArgumentException exception
@@ -180,6 +469,15 @@ public class CustomsDeclarationConsultationController {
                 .body(exception.getMessage());
     }
 
+    /**
+     * Propagates HTTP errors returned by the Siscomex API.
+     *
+     * <p>Preserves the upstream HTTP status, response content type and
+     * response body so callers can inspect Siscomex error codes and messages.
+     *
+     * @param exception HTTP exception returned by the upstream API
+     * @return response containing the original Siscomex status and body
+     */
     @ExceptionHandler(HttpStatusCodeException.class)
     public ResponseEntity<String> handleSiscomexError(
             HttpStatusCodeException exception

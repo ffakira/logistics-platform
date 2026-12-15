@@ -1,17 +1,16 @@
 package dev.abacaxi.siscomexintegration.infrastructure.siscomex.duimp.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
-import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 import org.springframework.web.client.RestClient;
 
 class SiscomexDuimpClientTest {
@@ -98,10 +97,11 @@ class SiscomexDuimpClientTest {
         String expectedBody = """
                 {"modelo":"itens"}
                 """;
-
+    
         server.expect(requestTo(
                         BASE_URL + "/duimp-api/api/ext/modelo/duimp/"
-                                + DUIMP_NUMBER + "/" + VERSION + "/itens"
+                                + DUIMP_NUMBER + "/" + VERSION
+                                + "/itens?inicial=1&tamanho=100"
                 ))
                 .andExpect(method(HttpMethod.GET))
                 .andExpect(header(
@@ -112,10 +112,12 @@ class SiscomexDuimpClientTest {
                         expectedBody,
                         MediaType.APPLICATION_JSON
                 ));
-
+        
         String response = client.getDuimpItemsModel(
                 DUIMP_NUMBER,
-                VERSION
+                VERSION,
+                1,
+                100
         );
 
         assertEquals(expectedBody, response);

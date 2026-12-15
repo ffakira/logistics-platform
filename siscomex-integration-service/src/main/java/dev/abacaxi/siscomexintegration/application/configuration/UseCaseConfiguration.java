@@ -8,6 +8,8 @@ import dev.abacaxi.siscomexintegration.application.port.in.GetDuimpRegistrationM
 import dev.abacaxi.siscomexintegration.application.port.in.ReceiveDuimpStatusNotificationUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.ReceiveSiscomexWebhookNotificationUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.RegisterCustomsDeclarationUseCase;
+import dev.abacaxi.siscomexintegration.application.port.in.SaveDuimpItemsUseCase;
+import dev.abacaxi.siscomexintegration.application.port.in.UpdateDuimpItemsUseCase;
 import dev.abacaxi.siscomexintegration.application.port.out.CustomsDeclarationConsultationRepository;
 import dev.abacaxi.siscomexintegration.application.port.out.CustomsDeclarationRepository;
 import dev.abacaxi.siscomexintegration.application.port.out.SiscomexDuimpPort;
@@ -22,6 +24,8 @@ import dev.abacaxi.siscomexintegration.application.service.ReceiveDuimpStatusNot
 import dev.abacaxi.siscomexintegration.application.service.ReceiveSiscomexWebhookNotificationService;
 import dev.abacaxi.siscomexintegration.application.service.RecordSiscomexNotificationFailureService;
 import dev.abacaxi.siscomexintegration.application.service.RegisterCustomsDeclarationService;
+import dev.abacaxi.siscomexintegration.application.service.SaveDuimpItemsService;
+import dev.abacaxi.siscomexintegration.application.service.UpdateDuimpItemsService;
 import dev.abacaxi.siscomexintegration.infrastructure.siscomex.duimp.mapper.SiscomexDuimpStatusMapper;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -91,6 +95,20 @@ public class UseCaseConfiguration {
             SiscomexDuimpPort siscomexDuimpPort
     ) {
         return new CreateDuimpDraftService(siscomexDuimpPort);
+    }
+
+    @Bean
+    SaveDuimpItemsUseCase saveDuimpItemsUseCase(
+            SiscomexDuimpPort siscomexDuimpPort
+    ) {
+        return new SaveDuimpItemsService(siscomexDuimpPort);
+    }
+
+    @Bean
+    UpdateDuimpItemsUseCase updateDuimpItemsUseCase(
+            SiscomexDuimpPort siscomexDuimpPort
+    ) {
+        return new UpdateDuimpItemsService(siscomexDuimpPort);
     }
 
     @Bean

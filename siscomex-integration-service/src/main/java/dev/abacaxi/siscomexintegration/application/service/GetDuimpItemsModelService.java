@@ -12,7 +12,12 @@ public class GetDuimpItemsModelService implements GetDuimpItemsModelUseCase {
     }
 
     @Override
-    public String getModel(String declarationNumber, String version) {
+    public String getModel(
+            String declarationNumber,
+            String version,
+            int initialItem,
+            int pageSize
+    ) {
         if (declarationNumber == null || declarationNumber.isBlank()) {
             throw new IllegalArgumentException("DUIMP number is required");
         }
@@ -21,6 +26,23 @@ public class GetDuimpItemsModelService implements GetDuimpItemsModelUseCase {
             throw new IllegalArgumentException("DUIMP version is required");
         }
 
-        return siscomexDuimpPort.getDuimpItemsModel(declarationNumber, version);
+        if (initialItem < 1) {
+            throw new IllegalArgumentException(
+                    "initialItem must be greater than or equal to 1"
+            );
+        }
+
+        if (pageSize < 1 || pageSize > 100) {
+            throw new IllegalArgumentException(
+                    "pageSize must be between 1 and 100"
+            );
+        }
+
+        return siscomexDuimpPort.getDuimpItemsModel(
+                declarationNumber,
+                version,
+                initialItem,
+                pageSize
+        );
     }
 }

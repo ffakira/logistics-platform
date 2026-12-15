@@ -21,7 +21,9 @@ public interface SiscomexDuimpPort {
 
     String getDuimpItemsModel(
             String declarationNumber,
-            String version
+            String version,
+            int initialItem,
+            int pageSize
     );
 
     String getDuimpRegistrationModel(

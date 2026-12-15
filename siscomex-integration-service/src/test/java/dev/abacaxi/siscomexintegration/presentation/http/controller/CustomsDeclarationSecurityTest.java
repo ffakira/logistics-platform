@@ -9,6 +9,8 @@ import dev.abacaxi.siscomexintegration.application.port.in.GetDuimpItemsModelUse
 import dev.abacaxi.siscomexintegration.application.port.in.GetDuimpModelUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.GetDuimpRegistrationModelUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.RegisterCustomsDeclarationUseCase;
+import dev.abacaxi.siscomexintegration.application.port.in.SaveDuimpItemsUseCase;
+import dev.abacaxi.siscomexintegration.application.port.in.UpdateDuimpItemsUseCase;
 import dev.abacaxi.siscomexintegration.application.port.out.CustomsDeclarationRepository;
 import dev.abacaxi.siscomexintegration.application.port.out.SiscomexDuimpPort;
 import dev.abacaxi.siscomexintegration.infrastructure.security.SecurityConfiguration;
@@ -84,6 +86,12 @@ class CustomsDeclarationSecurityTest {
 
     @MockitoBean
     private SiscomexDuimpPort siscomexDuimpPort;
+
+    @MockitoBean
+    private SaveDuimpItemsUseCase saveDuimpItemsUseCase;
+
+    @MockitoBean
+    private UpdateDuimpItemsUseCase updateDuimpItemsUseCase;
 
     @Test
     void shouldRejectUnauthenticatedDeclarationRead() throws Exception {

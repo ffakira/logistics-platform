@@ -80,9 +80,16 @@ public class SiscomexDuimpAdapter implements SiscomexDuimpPort {
     @Override
     public String getDuimpItemsModel(
             String declarationNumber,
-            String version
+            String version,
+            int initialItem,
+            int pageSize
     ) {
-        return client.getDuimpItemsModel(declarationNumber, version);
+        return client.getDuimpItemsModel(
+                declarationNumber,
+                version,
+                initialItem,
+                pageSize
+        );
     }
 
     @Override
