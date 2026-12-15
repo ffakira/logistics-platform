@@ -31,7 +31,8 @@ public interface SiscomexDuimpPort {
 
     String requestDiagnostic(
             String declarationNumber,
-            String version
+            String version,
+            String requestBody
     );
 
     String getDiagnostic(
@@ -55,4 +56,68 @@ public interface SiscomexDuimpPort {
      * @return the JSON response containing the created DUIMP identification
      */
     String createDuimpDraft(String requestBody);
+
+    String createRetification(
+            String declarationNumber,
+            String version,
+            String requestBody
+    );
+
+    String updateDuimp(
+            String declarationNumber,
+            String version,
+            String requestBody
+    );
+
+    String deleteDuimp(
+            String declarationNumber,
+            String version
+    );
+
+    String getCalculatedValues(
+            String declarationNumber,
+            String version
+    );
+
+    String getDuimpItems(
+            String declarationNumber,
+            String version,
+            int initialItem,
+            int pageSize
+    );
+
+    String getDuimpItem(
+            String declarationNumber,
+            String version,
+            String itemNumber
+    );
+
+    String saveDuimpItems(
+            String declarationNumber,
+            String version,
+            String requestBody
+    );
+
+    String updateDuimpItems(
+            String declarationNumber,
+            String version,
+            String requestBody
+    );
+
+    String deleteDuimpItem(
+            String declarationNumber,
+            String version,
+            String itemNumber
+    );
+
+    String getCalculatedItemValues(
+            String declarationNumber,
+            String version,
+            String itemNumber
+    );
+
+    String unlockDiagnostic(
+            String declarationNumber,
+            String version
+    );
 }

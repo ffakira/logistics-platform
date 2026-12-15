@@ -153,6 +153,10 @@ class SiscomexDuimpClientTest {
 
     @Test
     void shouldRequestDiagnostics() {
+        String requestBody = """
+                {"tipo":"DIAGNOSTICO"}
+                """;
+
         String expectedBody = """
                 {"diagnosticos":[]}
                 """;
@@ -166,6 +170,11 @@ class SiscomexDuimpClientTest {
                         "Accept",
                         MediaType.APPLICATION_JSON_VALUE
                 ))
+                .andExpect(header(
+                        "Content-Type",
+                        MediaType.APPLICATION_JSON_VALUE
+                ))
+                .andExpect(content().json(requestBody))
                 .andRespond(withSuccess(
                         expectedBody,
                         MediaType.APPLICATION_JSON
@@ -173,7 +182,8 @@ class SiscomexDuimpClientTest {
 
         String response = client.requestDiagnostic(
                 DUIMP_NUMBER,
-                VERSION
+                VERSION,
+                requestBody
         );
 
         assertEquals(expectedBody, response);
@@ -251,33 +261,33 @@ class SiscomexDuimpClientTest {
     @Test
     void shouldCreateDuimpDraft() {
         String requestBody = """
-            {
-                "identificacao": {
-                    "importador": {
-                        "tipoImportador": "CNPJ",
-                        "ni": "00055555000130"
+                {
+                    "identificacao": {
+                        "importador": {
+                            "tipoImportador": "CNPJ",
+                            "ni": "00055555000130"
+                        }
+                    },
+                    "carga": {
+                        "unidadeDeclarada": {
+                            "codigo": "7912001"
+                        }
+                    },
+                    "documentos": {
+                        "documentosInstrucao": []
                     }
-                },
-                "carga": {
-                    "unidadeDeclarada": {
-                        "codigo": "7912001"
-                    }
-                },
-                "documentos": {
-                    "documentosInstrucao": []
                 }
-            }
-            """;
+                """;
 
         String expectedResponse = """
-            {
-                "message": "DUIMP criada",
-                "identificacao": {
-                    "numero": "26BR0000042148",
-                    "versao": "0000"
+                {
+                    "message": "DUIMP criada",
+                    "identificacao": {
+                        "numero": "26BR0000042148",
+                        "versao": "0000"
+                    }
                 }
-            }
-            """;
+                """;
 
         server.expect(requestTo(
                         BASE_URL + "/duimp-api/api/ext/duimp"
