@@ -4,8 +4,6 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
-import jakarta.persistence.LockModeType;
-
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
@@ -13,9 +11,12 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import dev.abacaxi.siscomexintegration.infrastructure.persistence.entity.SiscomexWebhookNotificationEntity;
+import jakarta.persistence.LockModeType;
 
 public interface SpringDataSiscomexWebhookNotificationRepository
         extends JpaRepository<SiscomexWebhookNotificationEntity, UUID> {
+
+    Optional<SiscomexWebhookNotificationEntity> findByEventHash(String eventHash);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
@@ -55,21 +56,5 @@ public interface SpringDataSiscomexWebhookNotificationRepository
             @Param("id") UUID id,
             @Param("failureReason") String failureReason,
             @Param("deadLetteredAt") Instant deadLetteredAt
-    );
-
-    @Modifying
-    @Query(value = """
-            UPDATE customs.siscomex_webhook_notifications
-            SET dead_lettered_at = NULL,
-                failure_reason = NULL,
-                replay_count = replay_count + 1,
-                last_replayed_at = :replayedAt
-            WHERE id = :id
-              AND dead_lettered_at IS NOT NULL
-              AND status <> 'PROCESSED'
-            """, nativeQuery = true)
-    int markReplayRequested(
-            @Param("id") UUID id,
-            @Param("replayedAt") Instant replayedAt
     );
 }
