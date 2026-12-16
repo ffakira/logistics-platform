@@ -1,6 +1,7 @@
 package dev.abacaxi.siscomexintegration.presentation.http.exception;
 
 import dev.abacaxi.siscomexintegration.application.exception.CustomsDeclarationNotFoundException;
+import dev.abacaxi.siscomexintegration.application.exception.InvalidRequestException;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -30,9 +31,9 @@ class UpstreamExceptionHandlerTest {
     }
 
     @Test
-    void shouldReturnBadRequestForInvalidArguments() {
-        ProblemDetail result = handler.handleBadRequest(
-                new IllegalArgumentException("Invalid input")
+    void shouldReturnBadRequestForInvalidRequest() {
+        ProblemDetail result = handler.handleInvalidRequest(
+                new InvalidRequestException("Invalid input")
         );
 
         assertEquals(HttpStatus.BAD_REQUEST.value(), result.getStatus());

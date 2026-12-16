@@ -1,6 +1,7 @@
 package dev.abacaxi.siscomexintegration.presentation.http.exception;
 
 import dev.abacaxi.siscomexintegration.application.exception.CustomsDeclarationNotFoundException;
+import dev.abacaxi.siscomexintegration.application.exception.InvalidRequestException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -117,6 +118,23 @@ public class UpstreamExceptionHandler {
         );
     
         return ResponseEntity.status(status).body(detail);
+    }
+
+    /**
+     * Handles application-level request validation failures.
+     *
+     * @param exception the exception describing the invalid request
+     * @return a 400 Problem Detail describing the validation failure
+     */
+    @ExceptionHandler(InvalidRequestException.class)
+    public ProblemDetail handleInvalidRequest(
+            InvalidRequestException exception
+    ) {
+        return problem(
+                HttpStatus.BAD_REQUEST,
+                "Invalid request",
+                "The request contains invalid parameters."
+        );
     }
 
     /**

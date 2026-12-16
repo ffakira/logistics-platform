@@ -2,6 +2,7 @@ package dev.abacaxi.siscomexintegration.application.service;
 
 import dev.abacaxi.siscomexintegration.application.port.in.DuimpQueryUseCase;
 import dev.abacaxi.siscomexintegration.application.port.out.SiscomexDuimpPort;
+import dev.abacaxi.siscomexintegration.application.exception.InvalidRequestException;
 
 /** Application service for read-only DUIMP queries. */
 public class DuimpQueryService implements DuimpQueryUseCase {
@@ -28,10 +29,10 @@ public class DuimpQueryService implements DuimpQueryUseCase {
         validate(number, version);
 
         if (initialItem < 1) {
-            throw new IllegalArgumentException("Initial item must be greater than zero");
+            throw new InvalidRequestException("Initial item must be greater than zero");
         }
         if (pageSize < 1) {
-            throw new IllegalArgumentException("Page size must be greater than zero");
+            throw new InvalidRequestException("Page size must be greater than zero");
         }
 
         return port.getDuimpItems(number, version, initialItem, pageSize);
@@ -58,7 +59,7 @@ public class DuimpQueryService implements DuimpQueryUseCase {
 
     private void requireText(String value, String label) {
         if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(label + " is required");
+            throw new InvalidRequestException(label + " is required");
         }
     }
 }
