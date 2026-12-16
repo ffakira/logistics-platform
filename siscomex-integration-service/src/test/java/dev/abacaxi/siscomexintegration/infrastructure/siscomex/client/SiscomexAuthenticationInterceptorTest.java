@@ -179,6 +179,68 @@ class SiscomexAuthenticationInterceptorTest {
         assertSame(mockResponse, response);
     }
 
+    @Test
+    void shouldNotExecuteRequestWhenAuthenticationFails() {
+        RuntimeException authenticationFailure =
+                new IllegalStateException("Authentication failed");
+    
+        when(tokenProvider.getToken(SiscomexRoleType.DEPOSIT))
+                .thenThrow(authenticationFailure);
+    
+        MockClientHttpRequest request = new MockClientHttpRequest(
+                HttpMethod.GET,
+                java.net.URI.create("https://example.test/resource")
+        );
+    
+        RuntimeException thrown = org.junit.jupiter.api.Assertions.assertThrows(
+                IllegalStateException.class,
+                () -> interceptor.intercept(request, new byte[0], execution)
+        );
+    
+        assertSame(authenticationFailure, thrown);
+    
+        org.mockito.Mockito.verifyNoInteractions(execution);
+    }
+    
+    @Test
+    void shouldPropagateUpstreamIOException() throws IOException {
+        AuthenticationResponse token = createToken(
+                "jwt-token",
+                "csrf-token"
+        );
+    
+        IOException transportFailure = new IOException("Connection interrupted");
+    
+        when(tokenProvider.getToken(SiscomexRoleType.DEPOSIT))
+                .thenReturn(token);
+    
+        when(execution.execute(
+                org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any()
+        )).thenThrow(transportFailure);
+    
+        MockClientHttpRequest request = new MockClientHttpRequest(
+                HttpMethod.GET,
+                java.net.URI.create("https://example.test/resource")
+        );
+    
+        IOException thrown = org.junit.jupiter.api.Assertions.assertThrows(
+                IOException.class,
+                () -> interceptor.intercept(request, new byte[0], execution)
+        );
+    
+        assertSame(transportFailure, thrown);
+    
+        org.mockito.Mockito.verify(tokenProvider)
+                .getToken(SiscomexRoleType.DEPOSIT);
+    
+        org.mockito.Mockito.verify(tokenProvider, org.mockito.Mockito.never())
+                .updateFromResponse(
+                        org.mockito.ArgumentMatchers.eq(SiscomexRoleType.DEPOSIT),
+                        org.mockito.ArgumentMatchers.any()
+                );
+    }
+
     private AuthenticationResponse createToken(
             String token,
             String csrfToken

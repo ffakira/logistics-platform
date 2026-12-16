@@ -8,6 +8,12 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.ExecutionException;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -220,6 +226,78 @@ class SiscomexTokenProviderTest {
 
         verify(authenticationClient, times(1))
                 .authenticate(SiscomexRoleType.DEPOSIT);
+    }
+
+    @Test
+    void shouldKeepExistingTokenWhenRenewalExpirationIsMalformed() {
+        AuthenticationResponse originalToken = createToken(
+                "jwt-token",
+                "original-csrf",
+                Instant.now().plusSeconds(300)
+        );
+    
+        when(authenticationClient.authenticate(SiscomexRoleType.DEPOSIT))
+                .thenReturn(originalToken);
+    
+        tokenProvider.getToken(SiscomexRoleType.DEPOSIT);
+    
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("X-CSRF-Token", "renewed-csrf");
+        headers.set("X-CSRF-Expiration", "invalid-expiration");
+    
+        tokenProvider.updateFromResponse(
+                SiscomexRoleType.DEPOSIT,
+                headers
+        );
+    
+        AuthenticationResponse currentToken =
+                tokenProvider.getToken(SiscomexRoleType.DEPOSIT);
+    
+        assertSame(originalToken, currentToken);
+        assertEquals("original-csrf", currentToken.csrfToken());
+    
+        verify(authenticationClient, times(1))
+                .authenticate(SiscomexRoleType.DEPOSIT);
+    }
+
+    @Test
+    void shouldAuthenticateOnlyOnceWhenMultipleThreadsRequestTokenConcurrently()
+            throws InterruptedException, ExecutionException {
+    
+        int threadCount = 10;
+    
+        AuthenticationResponse token = createToken(
+                "jwt-token",
+                "csrf-token",
+                Instant.now().plusSeconds(300)
+        );
+    
+        when(authenticationClient.authenticate(SiscomexRoleType.IMPEXP))
+                .thenAnswer(invocation -> {
+                    Thread.sleep(100);
+                    return token;
+                });
+    
+        ExecutorService executor = Executors.newFixedThreadPool(threadCount);
+    
+        try {
+            List<Future<AuthenticationResponse>> futures = new ArrayList<>();
+    
+            for (int i = 0; i < threadCount; i++) {
+                futures.add(executor.submit(
+                        () -> tokenProvider.getToken(SiscomexRoleType.IMPEXP)
+                ));
+            }
+    
+            for (Future<AuthenticationResponse> future : futures) {
+                assertSame(token, future.get());
+            }
+    
+            verify(authenticationClient, times(1))
+                    .authenticate(SiscomexRoleType.IMPEXP);
+        } finally {
+            executor.shutdownNow();
+        }
     }
 
     private AuthenticationResponse createToken(
