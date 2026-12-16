@@ -2,6 +2,8 @@ package dev.abacaxi.siscomexintegration.presentation.http.exception;
 
 import dev.abacaxi.siscomexintegration.application.exception.CustomsDeclarationNotFoundException;
 import dev.abacaxi.siscomexintegration.application.exception.InvalidRequestException;
+import dev.abacaxi.siscomexintegration.domain.exception.InvalidDeclarationTransitionException;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -169,5 +171,19 @@ class UpstreamExceptionHandlerTest {
                 "Upstream service unavailable",
                 result.getBody().getTitle()
         );
+    }
+
+    @Test
+    void shouldReturnConflictForInvalidDeclarationTransition() {
+        ProblemDetail result = handler.handleInvalidDeclarationTransition(
+                new InvalidDeclarationTransitionException(
+                        "Cannot transition declaration from CLEARED to PROCESSING"
+                )
+        );
+
+        assertEquals(HttpStatus.CONFLICT.value(), result.getStatus());
+        assertEquals("Invalid declaration transition", result.getTitle());
+        assertFalse(result.getDetail().contains("CLEARED"));
+        assertFalse(result.getDetail().contains("PROCESSING"));
     }
 }

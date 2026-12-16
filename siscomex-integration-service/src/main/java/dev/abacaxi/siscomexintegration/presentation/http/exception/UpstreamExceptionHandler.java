@@ -2,6 +2,8 @@ package dev.abacaxi.siscomexintegration.presentation.http.exception;
 
 import dev.abacaxi.siscomexintegration.application.exception.CustomsDeclarationNotFoundException;
 import dev.abacaxi.siscomexintegration.application.exception.InvalidRequestException;
+import dev.abacaxi.siscomexintegration.domain.exception.InvalidDeclarationTransitionException;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -48,6 +50,23 @@ public class UpstreamExceptionHandler {
                 HttpStatus.NOT_FOUND,
                 "Declaration not found",
                 "The requested customs declaration could not be found."
+        );
+    }
+
+    /**
+     * Handles attempts to perform invalid customs declaration state transitions.
+     *
+     * @param exception the exception describing the invalid state transition
+     * @return a 409 Problem Detail describing the state conflict
+     */
+    @ExceptionHandler(InvalidDeclarationTransitionException.class)
+    public ProblemDetail handleInvalidDeclarationTransition(
+            InvalidDeclarationTransitionException exception
+    ) {
+        return problem(
+                HttpStatus.CONFLICT,
+                "Invalid declaration transition",
+                "The customs declaration cannot transition from its current status."
         );
     }
 
