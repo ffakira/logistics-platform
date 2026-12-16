@@ -6,11 +6,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -21,12 +21,12 @@ import org.springframework.web.client.HttpStatusCodeException;
 import dev.abacaxi.siscomexintegration.application.exception.CustomsDeclarationNotFoundException;
 import dev.abacaxi.siscomexintegration.application.port.in.ConsultCustomsDeclarationUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.CreateDuimpDraftUseCase;
+import dev.abacaxi.siscomexintegration.application.port.in.DeleteDuimpItemUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.GetDuimpItemsModelUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.GetDuimpModelUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.GetDuimpRegistrationModelUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.SaveDuimpItemsUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.UpdateDuimpItemsUseCase;
-import dev.abacaxi.siscomexintegration.application.port.in.DeleteDuimpItemUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.UpdateDuimpUseCase;
 import dev.abacaxi.siscomexintegration.application.port.out.SiscomexDuimpPort;
 
@@ -41,6 +41,8 @@ import dev.abacaxi.siscomexintegration.application.port.out.SiscomexDuimpPort;
  *     <li>Retrieving DUIMP models and registration models.</li>
  *     <li>Consulting registered DUIMPs, their items and calculated values.</li>
  *     <li>Requesting and retrieving DUIMP diagnostic information.</li>
+ *     <li>Updating DUIMP general data and deleting draft items.</li>
+ *     <li>Retrieving E-Docex document types and their associated keywords.</li>
  * </ul>
  *
  * <p>All endpoints require an authenticated service user.
@@ -93,7 +95,7 @@ public class CustomsDeclarationConsultationController {
     /**
      * Consults a customs declaration managed by the application.
      *
-     * @param id      internal customs declaration identifier
+     * @param id internal customs declaration identifier
      * @param version declaration version
      * @return HTTP 200 with the declaration JSON representation
      */
@@ -138,8 +140,6 @@ public class CustomsDeclarationConsultationController {
 
     /**
      * Retrieves the DUIMP model for a given declaration and version.
-     *
-     * <p>Corresponds to the Siscomex model consultation API.
      *
      * @param number DUIMP number
      * @param version DUIMP version
@@ -190,9 +190,6 @@ public class CustomsDeclarationConsultationController {
     /**
      * Retrieves the registration model for a DUIMP.
      *
-     * <p>The registration model provides registration-related information
-     * associated with the declaration.
-     *
      * @param number DUIMP number
      * @param version DUIMP version
      * @return HTTP 200 with the registration model JSON
@@ -212,11 +209,7 @@ public class CustomsDeclarationConsultationController {
     /**
      * Requests diagnostic processing for a DUIMP.
      *
-     * <p>Corresponds to the Siscomex operation:
-     * {@code POST /duimp/{numero-duimp}/{versao-duimp}/diagnosticos}.
-     *
-     * <p>The request body must follow the diagnostic request schema
-     * specified by Siscomex.
+     * <p>The result is delivered asynchronously through a webhook.
      *
      * @param number DUIMP number
      * @param version DUIMP version
@@ -245,10 +238,7 @@ public class CustomsDeclarationConsultationController {
     }
 
     /**
-     * Retrieves the diagnostic information associated with a DUIMP.
-     *
-     * <p>Corresponds to the Siscomex operation:
-     * {@code GET /duimp/{numero-duimp}/{versao-duimp}/diagnosticos}.
+     * Retrieves diagnostic information associated with a DUIMP.
      *
      * @param number DUIMP number
      * @param version DUIMP version
@@ -269,9 +259,6 @@ public class CustomsDeclarationConsultationController {
     /**
      * Retrieves a registered DUIMP.
      *
-     * <p>Corresponds to the Siscomex operation:
-     * {@code GET /duimp/{numero-duimp}/{versao-duimp}}.
-     *
      * <p>Availability depends on the declaration's current workflow state.
      *
      * @param number DUIMP number
@@ -291,12 +278,6 @@ public class CustomsDeclarationConsultationController {
     /**
      * Retrieves calculated values for a DUIMP.
      *
-     * <p>Corresponds to the Siscomex operation:
-     * {@code GET /duimp/{numero-duimp}/{versao-duimp}/valores-calculados}.
-     *
-     * <p>Calculated values depend on the declaration and its items containing
-     * sufficient valid information for the Siscomex calculation process.
-     *
      * @param number DUIMP number
      * @param version DUIMP version
      * @return HTTP 200 with the calculated values JSON
@@ -312,24 +293,7 @@ public class CustomsDeclarationConsultationController {
     }
 
     /**
-     * Retrieves the items belonging to a DUIMP.
-     *
-     * <p>Corresponds to the Siscomex operation:
-     * {@code GET /duimp/{numero-duimp}/{versao-duimp}/itens}.
-     *
-     * <p>Results are paginated using the initial item number and page size.
-     *
-     * @param number DUIMP number
-     * @param version DUIMP version
-     * @param initialItem first item to retrieve (defaults to 1)
-     * @param pageSize maximum number of items (defaults to 100)
-     * @return HTTP 200 with the DUIMP items JSON
-     */
-    /**
      * Initially saves item data for a DUIMP draft.
-     *
-     * <p>Corresponds to Siscomex:
-     * {@code POST /duimp/{numero-duimp}/{versao-duimp}/itens}.
      *
      * @param number DUIMP number
      * @param version DUIMP version
@@ -356,9 +320,6 @@ public class CustomsDeclarationConsultationController {
     /**
      * Updates previously saved item data for a DUIMP draft.
      *
-     * <p>Corresponds to Siscomex:
-     * {@code PUT /duimp/{numero-duimp}/{versao-duimp}/itens}.
-     *
      * @param number DUIMP number
      * @param version DUIMP version
      * @param requestBody JSON representation of the items
@@ -381,6 +342,15 @@ public class CustomsDeclarationConsultationController {
                 .body(response);
     }
 
+    /**
+     * Retrieves a paginated collection of items belonging to a DUIMP.
+     *
+     * @param number DUIMP number
+     * @param version DUIMP version
+     * @param initialItem first item to retrieve (defaults to 1)
+     * @param pageSize maximum number of items to retrieve (defaults to 100)
+     * @return HTTP 200 with the DUIMP items JSON
+     */
     @GetMapping("/siscomex/{number}/{version}/items")
     public ResponseEntity<String> getDuimpItems(
             @PathVariable String number,
@@ -400,9 +370,6 @@ public class CustomsDeclarationConsultationController {
 
     /**
      * Retrieves an individual item belonging to a DUIMP.
-     *
-     * <p>Corresponds to the Siscomex operation:
-     * {@code GET /duimp/{numero-duimp}/{versao-duimp}/itens/{numero-item}}.
      *
      * @param number DUIMP number
      * @param version DUIMP version
@@ -427,9 +394,6 @@ public class CustomsDeclarationConsultationController {
     /**
      * Retrieves calculated values for an individual DUIMP item.
      *
-     * <p>Corresponds to the Siscomex operation:
-     * {@code GET /duimp/{numero-duimp}/{versao-duimp}/itens/{numero-item}/valores-calculados}.
-     *
      * @param number DUIMP number
      * @param version DUIMP version
      * @param itemNumber item number within the DUIMP
@@ -453,9 +417,6 @@ public class CustomsDeclarationConsultationController {
     /**
      * Updates general data for a DUIMP draft.
      *
-     * <p>Corresponds to the Siscomex operation:
-     * {@code PUT /duimp/{numero-duimp}/{versao-duimp}}.
-     *
      * @param number DUIMP number
      * @param version DUIMP version
      * @param requestBody updated DUIMP general data
@@ -471,22 +432,15 @@ public class CustomsDeclarationConsultationController {
             @PathVariable String version,
             @RequestBody String requestBody
     ) {
-        String response = updateDuimp.update(
-                number,
-                version,
-                requestBody
-        );
-    
+        String response = updateDuimp.update(number, version, requestBody);
+
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(response);
     }
-    
+
     /**
      * Deletes an item from a DUIMP draft.
-     *
-     * <p>Corresponds to the Siscomex operation:
-     * {@code DELETE /duimp/{numero-duimp}/{versao-duimp}/itens/{numero-item}}.
      *
      * @param number DUIMP number
      * @param version DUIMP version
@@ -507,10 +461,56 @@ public class CustomsDeclarationConsultationController {
                 version,
                 itemNumber
         );
-    
+
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(response);
+    }
+
+    /**
+     * Retrieves E-Docex document types available for a specific operation.
+     *
+     * <p>Corresponds to the application operation:
+     * {@code GET /api/customs-declarations/siscomex/edocex/operations/{operationType}/document-types}.
+     *
+     * <p>The request is forwarded to the Siscomex E-Docex API using the
+     * authenticated IMPEXP client.
+     *
+     * @param operationType operation type supported by E-Docex (e.g. DUIMP)
+     * @return HTTP 200 with the available document types in JSON format
+     */
+    @GetMapping("/siscomex/edocex/operations/{operationType}/document-types")
+    public ResponseEntity<String> getDocumentTypesByOperation(
+            @PathVariable String operationType
+    ) {
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(siscomexDuimpPort.getDocumentTypesByOperation(
+                        operationType
+                ));
+    }
+
+    /**
+     * Retrieves the keywords associated with an E-Docex document type.
+     *
+     * <p>Corresponds to the application operation:
+     * {@code GET /api/customs-declarations/siscomex/edocex/document-types/{documentTypeId}/keywords}.
+     *
+     * <p>The request is forwarded to the Siscomex E-Docex API using the
+     * authenticated IMPEXP client.
+     *
+     * @param documentTypeId identifier of the E-Docex document type
+     * @return HTTP 200 with the document type keywords in JSON format
+     */
+    @GetMapping("/siscomex/edocex/document-types/{documentTypeId}/keywords")
+    public ResponseEntity<String> getDocumentTypeKeywords(
+            @PathVariable String documentTypeId
+    ) {
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(siscomexDuimpPort.getDocumentTypeKeywords(
+                        documentTypeId
+                ));
     }
 
     /**
@@ -559,7 +559,9 @@ public class CustomsDeclarationConsultationController {
                 : null;
 
         return ResponseEntity.status(exception.getStatusCode())
-                .contentType(contentType != null ? contentType : MediaType.TEXT_PLAIN)
+                .contentType(contentType != null
+                        ? contentType
+                        : MediaType.TEXT_PLAIN)
                 .body(exception.getResponseBodyAsString());
     }
 }

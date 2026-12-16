@@ -224,4 +224,14 @@ public class SiscomexDuimpAdapter implements SiscomexDuimpPort {
                 requestBody
         );
     }
+
+    @Override
+    public String getDocumentTypesByOperation(String operationType) {
+        return client.getDocumentTypesByOperation(operationType);
+    }
+    
+    @Override
+    public String getDocumentTypeKeywords(String documentTypeId) {
+        return client.getDocumentTypeKeywords(documentTypeId);
+    }
 }

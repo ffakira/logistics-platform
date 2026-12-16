@@ -122,4 +122,8 @@ public interface SiscomexDuimpPort {
             String declarationNumber,
             String version
     );
+
+    String getDocumentTypesByOperation(String operationType);
+
+    String getDocumentTypeKeywords(String documentTypeId);
 }

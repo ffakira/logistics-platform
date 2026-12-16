@@ -386,4 +386,59 @@ class SiscomexDuimpClientTest {
         assertEquals(expectedResponse, response);
         server.verify();
     }
+
+    @Test
+    void shouldRetrieveDocumentTypesByOperation() {
+        String expectedBody = """
+                {"tiposDocumento":[]}
+                """;
+    
+        server.expect(requestTo(
+                        BASE_URL
+                                + "/edocex/api/ext/tipos-documentos-operacao/DUIMP"
+                ))
+                .andExpect(method(HttpMethod.GET))
+                .andExpect(header(
+                        "Accept",
+                        MediaType.APPLICATION_JSON_VALUE
+                ))
+                .andRespond(withSuccess(
+                        expectedBody,
+                        MediaType.APPLICATION_JSON
+                ));
+    
+        String response = client.getDocumentTypesByOperation("DUIMP");
+    
+        assertEquals(expectedBody, response);
+        server.verify();
+    }
+    
+    @Test
+    void shouldRetrieveDocumentTypeKeywords() {
+        String documentTypeId = "49";
+    
+        String expectedBody = """
+                {"palavrasChave":[]}
+                """;
+    
+        server.expect(requestTo(
+                        BASE_URL
+                                + "/edocex/api/ext/tipos-documentos/"
+                                + documentTypeId + "/palavras-chave"
+                ))
+                .andExpect(method(HttpMethod.GET))
+                .andExpect(header(
+                        "Accept",
+                        MediaType.APPLICATION_JSON_VALUE
+                ))
+                .andRespond(withSuccess(
+                        expectedBody,
+                        MediaType.APPLICATION_JSON
+                ));
+    
+        String response = client.getDocumentTypeKeywords(documentTypeId);
+    
+        assertEquals(expectedBody, response);
+        server.verify();
+    }
 }
