@@ -20,6 +20,17 @@ import dev.abacaxi.siscomexintegration.presentation.http.dto.request.RegisterCus
 import dev.abacaxi.siscomexintegration.presentation.http.dto.response.CustomsDeclarationResponse;
 import jakarta.validation.Valid;
 
+/**
+ * REST controller responsible for registering and retrieving customs declarations.
+ *
+ * <p>All endpoints require an authenticated user. Reading an existing declaration
+ * additionally requires the caller to have permission to access customs declaration
+ * data.</p>
+ *
+ * <p>Registration is delegated to {@link RegisterCustomsDeclarationUseCase},
+ * while retrieval uses {@link CustomsDeclarationRepository} to locate an existing
+ * declaration.</p>
+ */
 @RestController
 @RequestMapping("/api/customs-declarations")
 @PreAuthorize("@serviceAuthorization.isUser(authentication)")
@@ -28,6 +39,13 @@ public class CustomsDeclarationController {
     private final RegisterCustomsDeclarationUseCase registerCustomsDeclaration;
     private final CustomsDeclarationRepository customsDeclarationRepository;
 
+    /**
+     * Creates the controller with the dependencies required to register and retrieve
+     * customs declarations.
+     *
+     * @param registerCustomsDeclaration use case responsible for registering declarations
+     * @param customsDeclarationRepository repository used to retrieve declarations by identifier
+     */
     public CustomsDeclarationController(
             RegisterCustomsDeclarationUseCase registerCustomsDeclaration,
             CustomsDeclarationRepository customsDeclarationRepository
@@ -36,6 +54,12 @@ public class CustomsDeclarationController {
         this.customsDeclarationRepository = customsDeclarationRepository;
     }
 
+    /**
+     * Registers a customs declaration.
+     *
+     * @param request validated declaration registration details
+     * @return the registered declaration with HTTP status {@code 201 Created}
+     */
     @PostMapping
     public ResponseEntity<CustomsDeclarationResponse> register(
             @Valid @RequestBody RegisterCustomsDeclarationRequest request
@@ -50,6 +74,17 @@ public class CustomsDeclarationController {
                 .body(CustomsDeclarationResponse.from(declaration));
     }
 
+    /**
+     * Retrieves a customs declaration by its unique identifier.
+     *
+     * <p>The caller must also satisfy the declaration-specific read authorization
+     * requirement.</p>
+     *
+     * @param id unique identifier of the customs declaration
+     * @return the requested customs declaration
+     * @throws ResponseStatusException if no declaration exists for the supplied identifier,
+     *                                  resulting in HTTP status {@code 404 Not Found}
+     */
     @GetMapping("/{id}")
     @PreAuthorize("@serviceAuthorization.canReadCustomsDeclaration(authentication)")
     public CustomsDeclarationResponse findById(

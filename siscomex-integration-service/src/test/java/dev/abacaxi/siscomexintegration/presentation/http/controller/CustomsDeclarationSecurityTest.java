@@ -20,40 +20,46 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import dev.abacaxi.siscomexintegration.application.port.in.ConsultCustomsDeclarationUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.CreateDuimpDraftUseCase;
+import dev.abacaxi.siscomexintegration.application.port.in.CreateDuimpRectificationUseCase;
+import dev.abacaxi.siscomexintegration.application.port.in.DeleteDuimpItemUseCase;
+import dev.abacaxi.siscomexintegration.application.port.in.DeleteDuimpUseCase;
+import dev.abacaxi.siscomexintegration.application.port.in.DuimpDiagnosticUseCase;
+import dev.abacaxi.siscomexintegration.application.port.in.DuimpQueryUseCase;
+import dev.abacaxi.siscomexintegration.application.port.in.EDocexUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.GetDuimpItemsModelUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.GetDuimpModelUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.GetDuimpRegistrationModelUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.RegisterCustomsDeclarationUseCase;
+import dev.abacaxi.siscomexintegration.application.port.in.RequestDuimpRegistrationUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.SaveDuimpItemsUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.SiscomexCatpUseCase;
+import dev.abacaxi.siscomexintegration.application.port.in.UnlockDuimpDiagnosticUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.UpdateDuimpItemsUseCase;
-import dev.abacaxi.siscomexintegration.application.port.in.DeleteDuimpItemUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.UpdateDuimpUseCase;
 import dev.abacaxi.siscomexintegration.application.port.out.CustomsDeclarationRepository;
-import dev.abacaxi.siscomexintegration.application.port.out.SiscomexDuimpPort;
 import dev.abacaxi.siscomexintegration.infrastructure.security.SecurityConfiguration;
 import dev.abacaxi.siscomexintegration.infrastructure.security.ServiceAuthorization;
 
 @WebMvcTest(controllers = {
         CustomsDeclarationController.class,
         CustomsDeclarationConsultationController.class,
+        DuimpDraftController.class,
+        DuimpQueryController.class,
+        DuimpDiagnosticController.class,
+        DuimpRegistrationController.class,
+        EDocexController.class,
         SiscomexCatpController.class
 })
 @TestPropertySource(properties = {
         "spring.cloud.config.enabled=false",
         "spring.cloud.config.import-check.enabled=false"
 })
-@Import({
-        SecurityConfiguration.class,
-        ServiceAuthorization.class
-})
+@Import({SecurityConfiguration.class, ServiceAuthorization.class})
 class CustomsDeclarationSecurityTest {
 
     private static final String USER_CLIENT = "logistics-cli";
-
     private static final String IMPORT_MANAGEMENT_SERVICE_CLIENT =
             "logistics-import-management-service";
-
     private static final String CNPJ_ROOT = "27088559056";
 
     private static final UUID DECLARATION_ID =
@@ -90,9 +96,6 @@ class CustomsDeclarationSecurityTest {
     private GetDuimpRegistrationModelUseCase getDuimpRegistrationModel;
 
     @MockitoBean
-    private SiscomexDuimpPort siscomexDuimpPort;
-
-    @MockitoBean
     private SaveDuimpItemsUseCase saveDuimpItemsUseCase;
 
     @MockitoBean
@@ -106,6 +109,27 @@ class CustomsDeclarationSecurityTest {
 
     @MockitoBean
     private DeleteDuimpItemUseCase deleteDuimpItemUseCase;
+
+    @MockitoBean
+    private CreateDuimpRectificationUseCase createDuimpRectificationUseCase;
+
+    @MockitoBean
+    private DeleteDuimpUseCase deleteDuimpUseCase;
+
+    @MockitoBean
+    private UnlockDuimpDiagnosticUseCase unlockDuimpDiagnosticUseCase;
+
+    @MockitoBean
+    private RequestDuimpRegistrationUseCase requestDuimpRegistrationUseCase;
+
+    @MockitoBean
+    private DuimpQueryUseCase duimpQueryUseCase;
+
+    @MockitoBean
+    private DuimpDiagnosticUseCase duimpDiagnosticUseCase;
+
+    @MockitoBean
+    private EDocexUseCase edocexUseCase;
 
     @Test
     void shouldRejectUnauthenticatedDeclarationRead() throws Exception {
@@ -131,31 +155,22 @@ class CustomsDeclarationSecurityTest {
     }
 
     @Test
-    void shouldAllowImportManagementDeclarationReadWithRequiredRole()
-            throws Exception {
-
+    void shouldAllowImportManagementDeclarationReadWithRequiredRole() throws Exception {
         when(customsDeclarationRepository.findById(DECLARATION_ID))
                 .thenReturn(Optional.empty());
 
         mockMvc.perform(get("/api/customs-declarations/{id}", DECLARATION_ID)
-                        .with(jwt()
-                                .jwt(token -> token.claim(
-                                        "azp",
-                                        IMPORT_MANAGEMENT_SERVICE_CLIENT
-                                ))
+                        .with(jwt().jwt(token -> token
+                                .claim("azp", IMPORT_MANAGEMENT_SERVICE_CLIENT))
                                 .authorities(CUSTOM_SERVICES_READ)))
                 .andExpect(status().isNotFound());
     }
 
     @Test
-    void shouldRejectImportManagementDeclarationReadWithoutRequiredRole()
-            throws Exception {
-
+    void shouldRejectImportManagementDeclarationReadWithoutRequiredRole() throws Exception {
         mockMvc.perform(get("/api/customs-declarations/{id}", DECLARATION_ID)
-                        .with(jwt().jwt(token -> token.claim(
-                                "azp",
-                                IMPORT_MANAGEMENT_SERVICE_CLIENT
-                        ))))
+                        .with(jwt().jwt(token -> token
+                                .claim("azp", IMPORT_MANAGEMENT_SERVICE_CLIENT))))
                 .andExpect(status().isForbidden());
     }
 
@@ -163,16 +178,9 @@ class CustomsDeclarationSecurityTest {
     void shouldRejectImportManagementDeclarationCreation() throws Exception {
         mockMvc.perform(post("/api/customs-declarations")
                         .contentType("application/json")
-                        .content("""
-                            {
-                                "type": "DUIMP",
-                                "declarationNumber": "TEST-001"
-                            }
-                            """)
-                        .with(jwt().jwt(token -> token.claim(
-                                "azp",
-                                IMPORT_MANAGEMENT_SERVICE_CLIENT
-                        ))))
+                        .content("{\"type\":\"DUIMP\",\"declarationNumber\":\"TEST-001\"}")
+                        .with(jwt().jwt(token -> token
+                                .claim("azp", IMPORT_MANAGEMENT_SERVICE_CLIENT))))
                 .andExpect(status().isForbidden());
     }
 
@@ -183,10 +191,8 @@ class CustomsDeclarationSecurityTest {
                         DECLARATION_ID
                 )
                         .param("version", "0000")
-                        .with(jwt().jwt(token -> token.claim(
-                                "azp",
-                                IMPORT_MANAGEMENT_SERVICE_CLIENT
-                        ))))
+                        .with(jwt().jwt(token -> token
+                                .claim("azp", IMPORT_MANAGEMENT_SERVICE_CLIENT))))
                 .andExpect(status().isForbidden());
     }
 
@@ -195,10 +201,8 @@ class CustomsDeclarationSecurityTest {
         mockMvc.perform(get("/api/customs-declarations/siscomex/model")
                         .param("number", "test")
                         .param("version", "0000")
-                        .with(jwt().jwt(token -> token.claim(
-                                "azp",
-                                IMPORT_MANAGEMENT_SERVICE_CLIENT
-                        ))))
+                        .with(jwt().jwt(token -> token
+                                .claim("azp", IMPORT_MANAGEMENT_SERVICE_CLIENT))))
                 .andExpect(status().isForbidden());
     }
 
@@ -226,9 +230,7 @@ class CustomsDeclarationSecurityTest {
     void shouldRejectUnknownClientCatpProductSearch() throws Exception {
         mockMvc.perform(get("/api/siscomex/catp/products")
                         .param("cpfCnpjRaiz", CNPJ_ROOT)
-                        .with(jwt().jwt(token ->
-                                token.claim("azp", "unknown-client")
-                        )))
+                        .with(jwt().jwt(token -> token.claim("azp", "unknown-client"))))
                 .andExpect(status().isForbidden());
     }
 
@@ -240,9 +242,7 @@ class CustomsDeclarationSecurityTest {
 
         mockMvc.perform(get("/api/siscomex/catp/products")
                         .param("cpfCnpjRaiz", CNPJ_ROOT)
-                        .with(jwt().jwt(token ->
-                                token.claim("azp", USER_CLIENT)
-                        )))
+                        .with(jwt().jwt(token -> token.claim("azp", USER_CLIENT))))
                 .andExpect(status().isOk());
     }
 }
