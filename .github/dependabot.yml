@@ -1,0 +1,31 @@
+version: 2
+
+updates:
+  - package-ecosystem: maven
+    directories:
+      - "/"
+      - "/api-gateway"
+      - "/config-server"
+      - "/discovery-server"
+      - "/import-management-service"
+      - "/siscomex-integration-service"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: "America/Sao_Paulo"
+    open-pull-requests-limit: 10
+    groups:
+      maven-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: "America/Sao_Paulo"
+    open-pull-requests-limit: 5
