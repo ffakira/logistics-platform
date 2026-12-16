@@ -82,8 +82,19 @@ public class SiscomexTokenProvider {
                     new AuthenticationResponse(
                             currentToken.token(),
                             csrfToken,
-                            Instant.ofEpochMilli(Long.parseLong(expiration))
+                            parseExpiration(expiration)
                     )
+            );
+        }
+    }
+
+    private Instant parseExpiration(String expiration) {
+        try {
+            return Instant.ofEpochMilli(Long.parseLong(expiration));
+        } catch (NumberFormatException exception) {
+            throw new IllegalStateException(
+                    "Siscomex token renewal response contains an invalid expiration",
+                    exception
             );
         }
     }
