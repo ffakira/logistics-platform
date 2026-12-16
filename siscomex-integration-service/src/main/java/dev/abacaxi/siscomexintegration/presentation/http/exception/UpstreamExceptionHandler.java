@@ -2,13 +2,17 @@ package dev.abacaxi.siscomexintegration.presentation.http.exception;
 
 import dev.abacaxi.siscomexintegration.application.exception.CustomsDeclarationNotFoundException;
 import dev.abacaxi.siscomexintegration.application.exception.InvalidRequestException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientResponseException;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.net.SocketTimeoutException;
 import java.util.concurrent.TimeoutException;
@@ -26,6 +30,9 @@ import java.util.concurrent.TimeoutException;
  */
 @RestControllerAdvice
 public class UpstreamExceptionHandler {
+
+    private static final Logger log =
+            LoggerFactory.getLogger(UpstreamExceptionHandler.class);
 
     /**
      * Handles requests for customs declarations that do not exist.
@@ -45,19 +52,40 @@ public class UpstreamExceptionHandler {
     }
 
     /**
-     * Handles invalid request parameters or arguments.
+     * Handles Spring MVC exceptions carrying an explicit HTTP status.
      *
-     * @param exception the exception indicating invalid input
-     * @return a 400 Problem Detail describing the invalid request
+     * @param exception the exception containing the intended HTTP status
+     * @return a response preserving the original HTTP status
      */
-    @ExceptionHandler(IllegalArgumentException.class)
-    public ProblemDetail handleBadRequest(
-            IllegalArgumentException exception
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ProblemDetail> handleResponseStatus(
+            ResponseStatusException exception
+    ) {
+        ProblemDetail detail = ProblemDetail.forStatusAndDetail(
+                exception.getStatusCode(),
+                "The request could not be completed."
+        );
+        detail.setTitle("Request failed");
+
+        return ResponseEntity
+                .status(exception.getStatusCode())
+                .body(detail);
+    }
+
+    /**
+     * Handles requests rejected by method-level Spring Security authorization.
+     *
+     * @param exception the authorization exception
+     * @return a 403 Problem Detail
+     */
+    @ExceptionHandler(AccessDeniedException.class)
+    public ProblemDetail handleAccessDenied(
+            AccessDeniedException exception
     ) {
         return problem(
-                HttpStatus.BAD_REQUEST,
-                "Invalid request",
-                "The request contains invalid parameters."
+                HttpStatus.FORBIDDEN,
+                "Access denied",
+                "You do not have permission to access this resource."
         );
     }
 
@@ -102,11 +130,17 @@ public class UpstreamExceptionHandler {
             ResourceAccessException exception
     ) {
         boolean timeout = isTimeout(exception);
-    
+
+        log.warn(
+                "Upstream Siscomex communication failed. Failure type: {}",
+                timeout ? "timeout" : "connection failure",
+                exception
+        );
+
         HttpStatus status = timeout
                 ? HttpStatus.GATEWAY_TIMEOUT
                 : HttpStatus.BAD_GATEWAY;
-    
+
         ProblemDetail detail = problem(
                 status,
                 timeout
@@ -116,7 +150,7 @@ public class UpstreamExceptionHandler {
                         ? "The customs service did not respond in time."
                         : "The customs service is currently unavailable."
         );
-    
+
         return ResponseEntity.status(status).body(detail);
     }
 
@@ -134,6 +168,29 @@ public class UpstreamExceptionHandler {
                 HttpStatus.BAD_REQUEST,
                 "Invalid request",
                 "The request contains invalid parameters."
+        );
+    }
+
+    /**
+     * Handles unexpected application exceptions.
+     *
+     * <p>Internal exception details are intentionally excluded from the
+     * client-facing response.</p>
+     *
+     * @param exception the unexpected exception
+     * @return a 500 Problem Detail with a generic error description
+     */
+    @ExceptionHandler(Exception.class)
+    public ProblemDetail handleUnexpectedError(Exception exception) {
+        log.error(
+                "Unexpected exception while processing the request.",
+                exception
+        );
+
+        return problem(
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                "Internal server error",
+                "An unexpected error occurred while processing the request."
         );
     }
 

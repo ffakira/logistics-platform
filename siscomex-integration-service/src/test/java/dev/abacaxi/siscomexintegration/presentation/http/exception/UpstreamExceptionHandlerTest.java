@@ -127,4 +127,47 @@ class UpstreamExceptionHandlerTest {
 
         assertEquals(HttpStatus.GATEWAY_TIMEOUT, result.getStatusCode());
     }
+
+    @Test
+    void shouldReturnInternalServerErrorForUnexpectedException() {
+        ProblemDetail result = handler.handleUnexpectedError(
+                new RuntimeException("Sensitive internal implementation detail")
+        );
+    
+        assertEquals(
+                HttpStatus.INTERNAL_SERVER_ERROR.value(),
+                result.getStatus()
+        );
+        assertEquals("Internal server error", result.getTitle());
+        assertEquals(
+                "An unexpected error occurred while processing the request.",
+                result.getDetail()
+        );
+        assertFalse(result.getDetail()
+                .contains("Sensitive internal implementation detail"));
+    }
+
+    @Test
+    void shouldLogAndReturnInternalServerErrorForUnexpectedException() {
+        ProblemDetail result = handler.handleUnexpectedError(
+                new RuntimeException("Sensitive internal detail")
+        );
+    
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR.value(), result.getStatus());
+        assertEquals("Internal server error", result.getTitle());
+        assertFalse(result.getDetail().contains("Sensitive internal detail"));
+    }
+    
+    @Test
+    void shouldReturnBadGatewayForConnectionFailure() {
+        var result = handler.handleUpstreamConnectionError(
+                new ResourceAccessException("Connection refused")
+        );
+    
+        assertEquals(HttpStatus.BAD_GATEWAY, result.getStatusCode());
+        assertEquals(
+                "Upstream service unavailable",
+                result.getBody().getTitle()
+        );
+    }
 }
