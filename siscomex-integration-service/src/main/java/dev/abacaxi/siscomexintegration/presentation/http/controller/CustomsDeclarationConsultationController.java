@@ -37,11 +37,13 @@ import dev.abacaxi.siscomexintegration.application.port.out.SiscomexDuimpPort;
  * <p>Exposes application-level endpoints for:
  * <ul>
  *     <li>Consulting customs declarations stored by the application.</li>
- *     <li>Creating DUIMP drafts through the Siscomex IMPEXP API.</li>
+ *     <li>Creating DUIMP drafts and rectifications through the Siscomex IMPEXP API.</li>
  *     <li>Retrieving DUIMP models and registration models.</li>
  *     <li>Consulting registered DUIMPs, their items and calculated values.</li>
- *     <li>Requesting and retrieving DUIMP diagnostic information.</li>
- *     <li>Updating DUIMP general data and deleting draft items.</li>
+ *     <li>Requesting, retrieving and unlocking DUIMP diagnostic processing.</li>
+ *     <li>Updating DUIMP general data and item information.</li>
+ *     <li>Deleting DUIMP drafts and individual draft items.</li>
+ *     <li>Requesting DUIMP registration in Siscomex.</li>
  *     <li>Retrieving E-Docex document types and their associated keywords.</li>
  * </ul>
  *
@@ -511,6 +513,138 @@ public class CustomsDeclarationConsultationController {
                 .body(siscomexDuimpPort.getDocumentTypeKeywords(
                         documentTypeId
                 ));
+    }
+
+    /**
+     * Creates a rectification version of an existing DUIMP.
+     *
+     * <p>Corresponds to the Siscomex operation:
+     * {@code POST /duimp-api/api/ext/duimp/{numero}/{versao}}.
+     *
+     * <p>The request body must follow the rectification request schema
+     * defined in the official Siscomex Swagger specification.
+     *
+     * @param number DUIMP number to be rectified
+     * @param version current DUIMP version
+     * @param requestBody JSON representation of the rectification request
+     * @return HTTP 200 with the Siscomex rectification response
+     */
+    @PostMapping(
+            value = "/siscomex/{number}/{version}",
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public ResponseEntity<String> createRectification(
+            @PathVariable String number,
+            @PathVariable String version,
+            @RequestBody String requestBody
+    ) {
+        String response = siscomexDuimpPort.createRetification(
+                number,
+                version,
+                requestBody
+        );
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(response);
+    }
+
+    /**
+     * Deletes a DUIMP draft from Siscomex.
+     *
+     * <p>Corresponds to the Siscomex operation:
+     * {@code DELETE /duimp-api/api/ext/duimp/{numero}/{versao}}.
+     *
+     * <p>The operation is subject to the DUIMP workflow restrictions
+     * enforced by Siscomex.
+     *
+     * @param number DUIMP number
+     * @param version DUIMP version
+     * @return HTTP 200 with the Siscomex deletion response
+     */
+    @DeleteMapping(
+            value = "/siscomex/{number}/{version}",
+            produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public ResponseEntity<String> deleteDuimp(
+            @PathVariable String number,
+            @PathVariable String version
+    ) {
+        String response = siscomexDuimpPort.deleteDuimp(number, version);
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(response);
+    }
+
+    /**
+     * Requests the unlocking of DUIMP diagnostic processing.
+     *
+     * <p>Corresponds to the Siscomex operation:
+     * {@code POST /duimp-api/api/ext/duimp/{numero}/{versao}/diagnosticos/desbloqueios}.
+     *
+     * <p>This operation requests that Siscomex resumes diagnostic processing
+     * when the diagnostic workflow is in a state that permits unlocking.
+     *
+     * @param number DUIMP number
+     * @param version DUIMP version
+     * @return HTTP 200 with the Siscomex unlocking response
+     */
+    @PostMapping(
+            value = "/siscomex/{number}/{version}/diagnostics/unlock",
+            produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public ResponseEntity<String> unlockDiagnostic(
+            @PathVariable String number,
+            @PathVariable String version
+    ) {
+        String response = siscomexDuimpPort.unlockDiagnostic(
+                number,
+                version
+        );
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(response);
+    }
+
+    /**
+     * Requests registration of a DUIMP in Siscomex.
+     *
+     * <p>Corresponds to the Siscomex operation:
+     * {@code POST /duimp-api/api/ext/duimp/{numero}/{versao}/registros}.
+     *
+     * <p>The request body must follow the registration request schema
+     * defined in the official Siscomex Swagger specification.
+     *
+     * <p>The registration result may be processed asynchronously by
+     * Siscomex and reported through the configured webhook.
+     *
+     * @param number DUIMP number
+     * @param version DUIMP version
+     * @param requestBody JSON representation of the registration request
+     * @return HTTP 202 Accepted with the Siscomex registration response
+     */
+    @PostMapping(
+            value = "/siscomex/{number}/{version}/registration",
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public ResponseEntity<String> requestRegistration(
+            @PathVariable String number,
+            @PathVariable String version,
+            @RequestBody String requestBody
+    ) {
+        String response = siscomexDuimpPort.requestRegistration(
+                number,
+                version,
+                requestBody
+        );
+
+        return ResponseEntity.accepted()
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(response);
     }
 
     /**
