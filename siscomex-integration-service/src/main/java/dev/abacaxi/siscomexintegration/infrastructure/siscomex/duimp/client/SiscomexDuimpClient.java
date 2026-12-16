@@ -1,3 +1,4 @@
+
 package dev.abacaxi.siscomexintegration.infrastructure.siscomex.duimp.client;
 
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -492,10 +493,14 @@ public class SiscomexDuimpClient {
     }
 
     /**
-     * Requests DUIMP registration.
+     * POST /duimp/{numero-duimp}/{versao-duimp}/registros
      *
-     * <p>The endpoint path and request schema must be verified against the
-     * current Siscomex OpenAPI specification before this operation is used.
+     * <p>Submits a DUIMP registration request using the {@code RegistroCover}
+     * payload defined by the Siscomex OpenAPI specification.
+     *
+     * <p>Siscomex responds with HTTP 201 Created when the request is accepted
+     * for processing. Processing progress is delivered asynchronously through
+     * push notifications.
      *
      * @param numeroDuimp DUIMP number
      * @param versaoDuimp DUIMP version

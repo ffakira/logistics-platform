@@ -4,13 +4,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
-import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import org.springframework.web.client.RestClient;
 
 class SiscomexDuimpClientTest {
@@ -18,7 +19,7 @@ class SiscomexDuimpClientTest {
     private static final String BASE_URL =
             "https://val.portalunico.siscomex.gov.br";
 
-    private static final String DUIMP_NUMBER = "26BR0000042148";
+    private static final String DUIMP_NUMBER = "21BR00000012345";
     private static final String VERSION = "0000";
 
     private MockRestServiceServer server;
@@ -37,7 +38,7 @@ class SiscomexDuimpClientTest {
     @Test
     void shouldFindRegisteredDuimp() {
         String expectedBody = """
-                {"numero":"26BR0000042148","versao":"0000"}
+                {"numero":"21BR00000012345","versao":"0000"}
                 """;
 
         server.expect(requestTo(
@@ -49,10 +50,9 @@ class SiscomexDuimpClientTest {
                         "Accept",
                         MediaType.APPLICATION_JSON_VALUE
                 ))
-                .andRespond(withSuccess(
-                        expectedBody,
-                        MediaType.APPLICATION_JSON
-                ));
+                .andRespond(withStatus(HttpStatus.OK)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(expectedBody));
 
         String response = client.findRegisteredDuimp(
                 DUIMP_NUMBER,
@@ -78,10 +78,9 @@ class SiscomexDuimpClientTest {
                         "Accept",
                         MediaType.APPLICATION_JSON_VALUE
                 ))
-                .andRespond(withSuccess(
-                        expectedBody,
-                        MediaType.APPLICATION_JSON
-                ));
+                .andRespond(withStatus(HttpStatus.OK)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(expectedBody));
 
         String response = client.getDuimpModel(
                 DUIMP_NUMBER,
@@ -97,7 +96,7 @@ class SiscomexDuimpClientTest {
         String expectedBody = """
                 {"modelo":"itens"}
                 """;
-    
+
         server.expect(requestTo(
                         BASE_URL + "/duimp-api/api/ext/modelo/duimp/"
                                 + DUIMP_NUMBER + "/" + VERSION
@@ -108,11 +107,10 @@ class SiscomexDuimpClientTest {
                         "Accept",
                         MediaType.APPLICATION_JSON_VALUE
                 ))
-                .andRespond(withSuccess(
-                        expectedBody,
-                        MediaType.APPLICATION_JSON
-                ));
-        
+                .andRespond(withStatus(HttpStatus.OK)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(expectedBody));
+
         String response = client.getDuimpItemsModel(
                 DUIMP_NUMBER,
                 VERSION,
@@ -139,10 +137,9 @@ class SiscomexDuimpClientTest {
                         "Accept",
                         MediaType.APPLICATION_JSON_VALUE
                 ))
-                .andRespond(withSuccess(
-                        expectedBody,
-                        MediaType.APPLICATION_JSON
-                ));
+                .andRespond(withStatus(HttpStatus.OK)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(expectedBody));
 
         String response = client.getDuimpRegistrationModel(
                 DUIMP_NUMBER,
@@ -177,10 +174,9 @@ class SiscomexDuimpClientTest {
                         MediaType.APPLICATION_JSON_VALUE
                 ))
                 .andExpect(content().json(requestBody))
-                .andRespond(withSuccess(
-                        expectedBody,
-                        MediaType.APPLICATION_JSON
-                ));
+                .andRespond(withStatus(HttpStatus.OK)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(expectedBody));
 
         String response = client.requestDiagnostic(
                 DUIMP_NUMBER,
@@ -207,10 +203,9 @@ class SiscomexDuimpClientTest {
                         "Accept",
                         MediaType.APPLICATION_JSON_VALUE
                 ))
-                .andRespond(withSuccess(
-                        expectedBody,
-                        MediaType.APPLICATION_JSON
-                ));
+                .andRespond(withStatus(HttpStatus.OK)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(expectedBody));
 
         String response = client.getDiagnostic(
                 DUIMP_NUMBER,
@@ -224,7 +219,10 @@ class SiscomexDuimpClientTest {
     @Test
     void shouldRequestRegistrationWithJsonBody() {
         String requestBody = """
-                {"tipo":"REGISTRO","dados":{}}
+                {
+                    "totalItem": 0,
+                    "confirmacaoAlertaErrosNaoImpeditivos": "NA"
+                }
                 """;
 
         String expectedResponse = """
@@ -245,10 +243,9 @@ class SiscomexDuimpClientTest {
                         MediaType.APPLICATION_JSON_VALUE
                 ))
                 .andExpect(content().json(requestBody))
-                .andRespond(withSuccess(
-                        expectedResponse,
-                        MediaType.APPLICATION_JSON
-                ));
+                .andRespond(withStatus(HttpStatus.CREATED)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(expectedResponse));
 
         String response = client.requestRegistration(
                 DUIMP_NUMBER,
@@ -285,7 +282,7 @@ class SiscomexDuimpClientTest {
                 {
                     "message": "DUIMP criada",
                     "identificacao": {
-                        "numero": "26BR0000042148",
+                        "numero": "21BR00000012345",
                         "versao": "0000"
                     }
                 }
@@ -304,10 +301,9 @@ class SiscomexDuimpClientTest {
                         MediaType.APPLICATION_JSON_VALUE
                 ))
                 .andExpect(content().json(requestBody))
-                .andRespond(withSuccess(
-                        expectedResponse,
-                        MediaType.APPLICATION_JSON
-                ));
+                .andRespond(withStatus(HttpStatus.OK)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(expectedResponse));
 
         String response = client.createDuimpDraft(requestBody);
 
@@ -320,11 +316,11 @@ class SiscomexDuimpClientTest {
         String requestBody = """
                 {"identificacao":{"versao":"0000"}}
                 """;
-    
+
         String expectedResponse = """
                 {"resultado":"atualizado"}
                 """;
-    
+
         server.expect(requestTo(
                         BASE_URL + "/duimp-api/api/ext/duimp/"
                                 + DUIMP_NUMBER + "/" + VERSION
@@ -339,29 +335,28 @@ class SiscomexDuimpClientTest {
                         MediaType.APPLICATION_JSON_VALUE
                 ))
                 .andExpect(content().json(requestBody))
-                .andRespond(withSuccess(
-                        expectedResponse,
-                        MediaType.APPLICATION_JSON
-                ));
-    
+                .andRespond(withStatus(HttpStatus.OK)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(expectedResponse));
+
         String response = client.updateDuimp(
                 DUIMP_NUMBER,
                 VERSION,
                 requestBody
         );
-    
+
         assertEquals(expectedResponse, response);
         server.verify();
     }
-    
+
     @Test
     void shouldDeleteDuimpItem() {
         String itemNumber = "1";
-    
+
         String expectedResponse = """
                 {"resultado":"excluido"}
                 """;
-    
+
         server.expect(requestTo(
                         BASE_URL + "/duimp-api/api/ext/duimp/"
                                 + DUIMP_NUMBER + "/" + VERSION
@@ -372,17 +367,16 @@ class SiscomexDuimpClientTest {
                         "Accept",
                         MediaType.APPLICATION_JSON_VALUE
                 ))
-                .andRespond(withSuccess(
-                        expectedResponse,
-                        MediaType.APPLICATION_JSON
-                ));
-    
+                .andRespond(withStatus(HttpStatus.OK)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(expectedResponse));
+
         String response = client.deleteDuimpItem(
                 DUIMP_NUMBER,
                 VERSION,
                 itemNumber
         );
-    
+
         assertEquals(expectedResponse, response);
         server.verify();
     }
@@ -392,7 +386,7 @@ class SiscomexDuimpClientTest {
         String expectedBody = """
                 {"tiposDocumento":[]}
                 """;
-    
+
         server.expect(requestTo(
                         BASE_URL
                                 + "/edocex/api/ext/tipos-documentos-operacao/DUIMP"
@@ -402,25 +396,24 @@ class SiscomexDuimpClientTest {
                         "Accept",
                         MediaType.APPLICATION_JSON_VALUE
                 ))
-                .andRespond(withSuccess(
-                        expectedBody,
-                        MediaType.APPLICATION_JSON
-                ));
-    
+                .andRespond(withStatus(HttpStatus.OK)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(expectedBody));
+
         String response = client.getDocumentTypesByOperation("DUIMP");
-    
+
         assertEquals(expectedBody, response);
         server.verify();
     }
-    
+
     @Test
     void shouldRetrieveDocumentTypeKeywords() {
         String documentTypeId = "49";
-    
+
         String expectedBody = """
                 {"palavrasChave":[]}
                 """;
-    
+
         server.expect(requestTo(
                         BASE_URL
                                 + "/edocex/api/ext/tipos-documentos/"
@@ -431,13 +424,12 @@ class SiscomexDuimpClientTest {
                         "Accept",
                         MediaType.APPLICATION_JSON_VALUE
                 ))
-                .andRespond(withSuccess(
-                        expectedBody,
-                        MediaType.APPLICATION_JSON
-                ));
-    
+                .andRespond(withStatus(HttpStatus.OK)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(expectedBody));
+
         String response = client.getDocumentTypeKeywords(documentTypeId);
-    
+
         assertEquals(expectedBody, response);
         server.verify();
     }
