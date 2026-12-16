@@ -2,6 +2,7 @@ package dev.abacaxi.siscomexintegration.presentation.http.controller;
 
 import java.util.Map;
 
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -32,8 +33,11 @@ public class SiscomexCatpController {
             produces = MediaType.APPLICATION_JSON_VALUE
     )
     public ResponseEntity<String> searchProducts(
+            @RequestParam(name = "cpfCnpjRaiz") String cpfCnpjRaiz,
             @RequestParam Map<String, String> queryParameters
     ) {
+        queryParameters.put("cpfCnpjRaiz", cpfCnpjRaiz);
+
         return json(catp.searchProducts(queryParameters));
     }
 
@@ -51,16 +55,16 @@ public class SiscomexCatpController {
 
     @GetMapping(
             value = "/products/{root}/export",
-            produces = MediaType.APPLICATION_JSON_VALUE
+            produces = "application/zip"
     )
-    public ResponseEntity<String> exportProducts(
+    public ResponseEntity<byte[]> exportProducts(
             @PathVariable String root,
             @RequestParam(
                     name = "showDeactivated",
                     defaultValue = "false"
             ) boolean showDeactivated
     ) {
-        return json(catp.exportProducts(root, showDeactivated));
+        return zip(catp.exportProducts(root, showDeactivated));
     }
 
     @GetMapping(
@@ -68,8 +72,11 @@ public class SiscomexCatpController {
             produces = MediaType.APPLICATION_JSON_VALUE
     )
     public ResponseEntity<String> searchForeignOperators(
+            @RequestParam(name = "cpfCnpjRaiz") String cpfCnpjRaiz,
             @RequestParam Map<String, String> queryParameters
     ) {
+        queryParameters.put("cpfCnpjRaiz", cpfCnpjRaiz);
+
         return json(catp.searchForeignOperators(queryParameters));
     }
 
@@ -83,41 +90,53 @@ public class SiscomexCatpController {
             @PathVariable String code,
             @PathVariable String version
     ) {
-        return json(catp.getForeignOperatorVersion(
-                root,
-                countryCode,
-                code,
-                version
-        ));
+        return json(
+                catp.getForeignOperatorVersion(
+                        root,
+                        countryCode,
+                        code,
+                        version
+                )
+        );
     }
 
     @GetMapping(
             value = "/foreign-operators/{root}/export",
-            produces = MediaType.APPLICATION_JSON_VALUE
+            produces = "application/zip"
     )
-    public ResponseEntity<String> exportForeignOperators(
+    public ResponseEntity<byte[]> exportForeignOperators(
             @PathVariable String root,
             @RequestParam(
                     name = "showDeactivated",
                     defaultValue = "false"
             ) boolean showDeactivated
     ) {
-        return json(catp.exportForeignOperators(root, showDeactivated));
+        return zip(catp.exportForeignOperators(root, showDeactivated));
     }
 
     @GetMapping(
             value = "/manufacturers/{root}/export",
-            produces = MediaType.APPLICATION_JSON_VALUE
+            produces = "application/zip"
     )
-    public ResponseEntity<String> exportManufacturerAssociations(
+    public ResponseEntity<byte[]> exportManufacturerAssociations(
             @PathVariable String root
     ) {
-        return json(catp.exportManufacturerAssociations(root));
+        return zip(catp.exportManufacturerAssociations(root));
     }
 
     private ResponseEntity<String> json(String body) {
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(body);
+    }
+
+    private ResponseEntity<byte[]> zip(byte[] content) {
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType("application/zip"))
+                .header(
+                        HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=\"catp-export.zip\""
+                )
+                .body(content);
     }
 }

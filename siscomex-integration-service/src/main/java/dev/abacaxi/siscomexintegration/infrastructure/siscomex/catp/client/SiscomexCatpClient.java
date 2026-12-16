@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
 /**
- * HTTP client for Siscomex CATP read operations.
+ * HTTP client for Siscomex CATP read and export operations.
  *
  * Authentication is provided by the shared authenticated RestClient.
  */
@@ -63,19 +63,15 @@ public class SiscomexCatpClient {
                 .body(String.class);
     }
 
-    public String exportProducts(
+    public byte[] exportProducts(
             String cpfCnpjRaiz,
             boolean exibirDesativados
     ) {
-        return restClient.get()
-                .uri(
-                        PRODUCT_EXPORT_PATH,
-                        cpfCnpjRaiz,
-                        exibirDesativados
-                )
-                .accept(MediaType.APPLICATION_JSON)
-                .retrieve()
-                .body(String.class);
+        return getExport(
+                PRODUCT_EXPORT_PATH,
+                cpfCnpjRaiz,
+                exibirDesativados
+        );
     }
 
     public String searchForeignOperators(
@@ -106,27 +102,35 @@ public class SiscomexCatpClient {
                 .body(String.class);
     }
 
-    public String exportForeignOperators(
+    public byte[] exportForeignOperators(
+            String cpfCnpjRaiz,
+            boolean exibirDesativados
+    ) {
+        return getExport(
+                FOREIGN_OPERATOR_EXPORT_PATH,
+                cpfCnpjRaiz,
+                exibirDesativados
+        );
+    }
+
+    public byte[] exportManufacturerAssociations(String cpfCnpjRaiz) {
+        return restClient.get()
+                .uri(MANUFACTURER_EXPORT_PATH, cpfCnpjRaiz)
+                .accept(MediaType.ALL)
+                .retrieve()
+                .body(byte[].class);
+    }
+
+    private byte[] getExport(
+            String path,
             String cpfCnpjRaiz,
             boolean exibirDesativados
     ) {
         return restClient.get()
-                .uri(
-                        FOREIGN_OPERATOR_EXPORT_PATH,
-                        cpfCnpjRaiz,
-                        exibirDesativados
-                )
-                .accept(MediaType.APPLICATION_JSON)
+                .uri(path, cpfCnpjRaiz, exibirDesativados)
+                .accept(MediaType.ALL)
                 .retrieve()
-                .body(String.class);
-    }
-
-    public String exportManufacturerAssociations(String cpfCnpjRaiz) {
-        return restClient.get()
-                .uri(MANUFACTURER_EXPORT_PATH, cpfCnpjRaiz)
-                .accept(MediaType.APPLICATION_JSON)
-                .retrieve()
-                .body(String.class);
+                .body(byte[].class);
     }
 
     private String getCollection(

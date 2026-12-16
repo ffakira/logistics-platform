@@ -31,7 +31,7 @@ public class SiscomexCatpAdapter implements SiscomexCatpPort {
     }
 
     @Override
-    public String exportProducts(
+    public byte[] exportProducts(
             String cpfCnpjRaiz,
             boolean exibirDesativados
     ) {
@@ -61,7 +61,7 @@ public class SiscomexCatpAdapter implements SiscomexCatpPort {
     }
 
     @Override
-    public String exportForeignOperators(
+    public byte[] exportForeignOperators(
             String cpfCnpjRaiz,
             boolean exibirDesativados
     ) {
@@ -72,7 +72,7 @@ public class SiscomexCatpAdapter implements SiscomexCatpPort {
     }
 
     @Override
-    public String exportManufacturerAssociations(String cpfCnpjRaiz) {
+    public byte[] exportManufacturerAssociations(String cpfCnpjRaiz) {
         return client.exportManufacturerAssociations(cpfCnpjRaiz);
     }
 }

@@ -52,6 +52,8 @@ class CustomsDeclarationSecurityTest {
     private static final String IMPORT_MANAGEMENT_SERVICE_CLIENT =
             "logistics-import-management-service";
 
+    private static final String CNPJ_ROOT = "06415251929";
+
     private static final UUID DECLARATION_ID =
             UUID.fromString("00000000-0000-0000-0000-000000000001");
 
@@ -211,22 +213,25 @@ class CustomsDeclarationSecurityTest {
         mockMvc.perform(get("/api/siscomex/catp/products"))
                 .andExpect(status().isUnauthorized());
     }
-    
+
     @Test
     void shouldRejectUnknownClientCatpProductSearch() throws Exception {
         mockMvc.perform(get("/api/siscomex/catp/products")
+                        .param("cpfCnpjRaiz", CNPJ_ROOT)
                         .with(jwt().jwt(token ->
                                 token.claim("azp", "unknown-client")
                         )))
                 .andExpect(status().isForbidden());
     }
-    
+
     @Test
     void shouldAllowUserCatpProductSearch() throws Exception {
-        when(siscomexCatpUseCase.searchProducts(org.mockito.ArgumentMatchers.anyMap()))
-                .thenReturn("{\"produtos\":[]}");
-    
+        when(siscomexCatpUseCase.searchProducts(
+                org.mockito.ArgumentMatchers.anyMap()
+        )).thenReturn("{\"produtos\":[]}");
+
         mockMvc.perform(get("/api/siscomex/catp/products")
+                        .param("cpfCnpjRaiz", CNPJ_ROOT)
                         .with(jwt().jwt(token ->
                                 token.claim("azp", USER_CLIENT)
                         )))

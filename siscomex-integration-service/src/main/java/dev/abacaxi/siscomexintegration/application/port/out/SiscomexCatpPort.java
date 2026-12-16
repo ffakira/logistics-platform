@@ -15,7 +15,7 @@ public interface SiscomexCatpPort {
             String versao
     );
 
-    String exportProducts(
+    byte[] exportProducts(
             String cpfCnpjRaiz,
             boolean exibirDesativados
     );
@@ -29,10 +29,10 @@ public interface SiscomexCatpPort {
             String versao
     );
 
-    String exportForeignOperators(
+    byte[] exportForeignOperators(
             String cpfCnpjRaiz,
             boolean exibirDesativados
     );
 
-    String exportManufacturerAssociations(String cpfCnpjRaiz);
+    byte[] exportManufacturerAssociations(String cpfCnpjRaiz);
 }

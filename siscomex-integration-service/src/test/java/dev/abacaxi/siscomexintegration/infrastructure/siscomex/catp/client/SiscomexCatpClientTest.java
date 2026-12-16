@@ -3,12 +3,15 @@ package dev.abacaxi.siscomexintegration.infrastructure.siscomex.catp.client;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
@@ -20,6 +23,11 @@ class SiscomexCatpClientTest {
             "https://val.portalunico.siscomex.gov.br";
 
     private static final String ROOT = "00055555";
+
+    private static final byte[] EXPECTED_ZIP = {
+            0x50, 0x4B, 0x03, 0x04,
+            0x00, 0x00, 0x00, 0x00
+    };
 
     private MockRestServiceServer server;
     private SiscomexCatpClient client;
@@ -85,23 +93,20 @@ class SiscomexCatpClientTest {
     }
 
     @Test
-    void shouldExportProducts() {
-        String expectedBody = """
-                {"produtos":[]}
-                """;
-
+    void shouldExportProductsAsZipBytes() {
         server.expect(requestTo(
                         BASE_URL + "/catp/api/ext/produto/exportar/"
                                 + ROOT + "/false"
                 ))
                 .andExpect(method(HttpMethod.GET))
+                .andExpect(header(HttpHeaders.ACCEPT, "*/*"))
                 .andRespond(withSuccess(
-                        expectedBody,
-                        MediaType.APPLICATION_JSON
+                        EXPECTED_ZIP,
+                        MediaType.APPLICATION_OCTET_STREAM
                 ));
 
-        assertEquals(
-                expectedBody,
+        assertArrayEquals(
+                EXPECTED_ZIP,
                 client.exportProducts(ROOT, false)
         );
 
@@ -165,23 +170,20 @@ class SiscomexCatpClientTest {
     }
 
     @Test
-    void shouldExportForeignOperators() {
-        String expectedBody = """
-                {"operadoresEstrangeiros":[]}
-                """;
-
+    void shouldExportForeignOperatorsAsZipBytes() {
         server.expect(requestTo(
                         BASE_URL + "/catp/api/ext/operador-estrangeiro/"
                                 + "exportar/" + ROOT + "/true"
                 ))
                 .andExpect(method(HttpMethod.GET))
+                .andExpect(header(HttpHeaders.ACCEPT, "*/*"))
                 .andRespond(withSuccess(
-                        expectedBody,
-                        MediaType.APPLICATION_JSON
+                        EXPECTED_ZIP,
+                        MediaType.APPLICATION_OCTET_STREAM
                 ));
 
-        assertEquals(
-                expectedBody,
+        assertArrayEquals(
+                EXPECTED_ZIP,
                 client.exportForeignOperators(ROOT, true)
         );
 
@@ -189,23 +191,20 @@ class SiscomexCatpClientTest {
     }
 
     @Test
-    void shouldExportManufacturerAssociations() {
-        String expectedBody = """
-                {"fabricantes":[]}
-                """;
-
+    void shouldExportManufacturerAssociationsAsZipBytes() {
         server.expect(requestTo(
                         BASE_URL + "/catp/api/ext/fabricante/exportar/"
                                 + ROOT
                 ))
                 .andExpect(method(HttpMethod.GET))
+                .andExpect(header(HttpHeaders.ACCEPT, "*/*"))
                 .andRespond(withSuccess(
-                        expectedBody,
-                        MediaType.APPLICATION_JSON
+                        EXPECTED_ZIP,
+                        MediaType.APPLICATION_OCTET_STREAM
                 ));
 
-        assertEquals(
-                expectedBody,
+        assertArrayEquals(
+                EXPECTED_ZIP,
                 client.exportManufacturerAssociations(ROOT)
         );
 
