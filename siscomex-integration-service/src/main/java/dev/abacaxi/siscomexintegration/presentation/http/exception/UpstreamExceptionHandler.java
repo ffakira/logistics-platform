@@ -1,48 +1,185 @@
 package dev.abacaxi.siscomexintegration.presentation.http.exception;
 
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
+import dev.abacaxi.siscomexintegration.application.exception.CustomsDeclarationNotFoundException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientResponseException;
 
-import dev.abacaxi.siscomexintegration.application.exception.CustomsDeclarationNotFoundException;
+import java.net.SocketTimeoutException;
+import java.util.concurrent.TimeoutException;
 
-/** Maps application and upstream errors to HTTP responses. */
+/**
+ * Centralizes exception handling for the Siscomex integration HTTP layer.
+ *
+ * <p>Translates application exceptions and failures originating from upstream
+ * Siscomex services into standardized HTTP responses using
+ * {@link ProblemDetail}. Internal exception details and upstream response
+ * bodies are intentionally excluded from client-facing responses.</p>
+ *
+ * <p>Upstream HTTP statuses are mapped to appropriate gateway responses,
+ * while connection failures are distinguished from timeout failures.</p>
+ */
 @RestControllerAdvice
 public class UpstreamExceptionHandler {
 
-    @ExceptionHandler(RestClientResponseException.class)
-    public ResponseEntity<String> handleRestClientResponseException(
-            RestClientResponseException exception
-    ) {
-        MediaType contentType = exception.getResponseHeaders() == null
-                ? null
-                : exception.getResponseHeaders().getContentType();
-
-        MediaType responseType = contentType == null
-                ? MediaType.TEXT_PLAIN
-                : contentType;
-
-        return ResponseEntity.status(exception.getStatusCode())
-                .header(HttpHeaders.CONTENT_TYPE, responseType.toString())
-                .body(exception.getResponseBodyAsString());
-    }
-
+    /**
+     * Handles requests for customs declarations that do not exist.
+     *
+     * @param exception the exception indicating that the declaration was not found
+     * @return a 404 Problem Detail describing the missing declaration
+     */
     @ExceptionHandler(CustomsDeclarationNotFoundException.class)
-    public ResponseEntity<String> handleNotFound(
+    public ProblemDetail handleNotFound(
             CustomsDeclarationNotFoundException exception
     ) {
-        return ResponseEntity.status(404)
-                .body(exception.getMessage());
+        return problem(
+                HttpStatus.NOT_FOUND,
+                "Declaration not found",
+                "The requested customs declaration could not be found."
+        );
     }
 
+    /**
+     * Handles invalid request parameters or arguments.
+     *
+     * @param exception the exception indicating invalid input
+     * @return a 400 Problem Detail describing the invalid request
+     */
     @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<String> handleBadRequest(
+    public ProblemDetail handleBadRequest(
             IllegalArgumentException exception
     ) {
-        return ResponseEntity.badRequest()
-                .body(exception.getMessage());
+        return problem(
+                HttpStatus.BAD_REQUEST,
+                "Invalid request",
+                "The request contains invalid parameters."
+        );
+    }
+
+    /**
+     * Handles HTTP error responses returned by upstream Siscomex services.
+     *
+     * <p>Selected client error statuses are preserved. Rate limiting is
+     * translated to 503 Service Unavailable, while other upstream failures
+     * are translated to 502 Bad Gateway.</p>
+     *
+     * @param exception the exception containing the upstream HTTP response
+     * @return a response containing the mapped HTTP status and Problem Detail
+     */
+    @ExceptionHandler(RestClientResponseException.class)
+    public ResponseEntity<ProblemDetail> handleUpstreamHttpError(
+            RestClientResponseException exception
+    ) {
+        HttpStatus status = mapUpstreamStatus(exception.getStatusCode().value());
+
+        ProblemDetail detail = problem(
+                status,
+                "Upstream service error",
+                "The customs service could not complete the request."
+        );
+
+        return ResponseEntity.status(status).body(detail);
+    }
+
+    /**
+     * Handles failures while establishing or maintaining communication with
+     * an upstream Siscomex service.
+     *
+     * <p>Timeout failures are translated to 504 Gateway Timeout.
+     * Other connection failures are translated to 502 Bad Gateway.</p>
+     *
+     * @param exception the exception raised during upstream communication
+     * @return a response containing the appropriate gateway status and
+     *         Problem Detail
+     */
+    @ExceptionHandler(ResourceAccessException.class)
+    public ResponseEntity<ProblemDetail> handleUpstreamConnectionError(
+            ResourceAccessException exception
+    ) {
+        boolean timeout = isTimeout(exception);
+    
+        HttpStatus status = timeout
+                ? HttpStatus.GATEWAY_TIMEOUT
+                : HttpStatus.BAD_GATEWAY;
+    
+        ProblemDetail detail = problem(
+                status,
+                timeout
+                        ? "Upstream service timeout"
+                        : "Upstream service unavailable",
+                timeout
+                        ? "The customs service did not respond in time."
+                        : "The customs service is currently unavailable."
+        );
+    
+        return ResponseEntity.status(status).body(detail);
+    }
+
+    /**
+     * Creates a standardized HTTP Problem Detail with an explicit title.
+     *
+     * @param status the HTTP status associated with the problem
+     * @param title the human-readable problem title
+     * @param detail the client-facing explanation of the problem
+     * @return the configured Problem Detail
+     */
+    private ProblemDetail problem(
+            HttpStatus status,
+            String title,
+            String detail
+    ) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
+        problem.setTitle(title);
+        return problem;
+    }
+
+    /**
+     * Maps an upstream HTTP status to the status exposed by this service.
+     *
+     * <p>Statuses 400, 404, 409 and 422 are preserved. HTTP 429 is mapped
+     * to 503 Service Unavailable. All remaining statuses are mapped to
+     * 502 Bad Gateway.</p>
+     *
+     * @param upstreamStatus the HTTP status code returned by the upstream service
+     * @return the corresponding HTTP status for the client response
+     */
+    private HttpStatus mapUpstreamStatus(int upstreamStatus) {
+        if (upstreamStatus == 400 || upstreamStatus == 404
+                || upstreamStatus == 409 || upstreamStatus == 422) {
+            return HttpStatus.valueOf(upstreamStatus);
+        }
+
+        if (upstreamStatus == 429) {
+            return HttpStatus.SERVICE_UNAVAILABLE;
+        }
+
+        return HttpStatus.BAD_GATEWAY;
+    }
+
+    /**
+     * Determines whether an exception or any of its nested causes represents
+     * a timeout.
+     *
+     * @param exception the exception to inspect
+     * @return {@code true} if the exception chain contains a socket or
+     *         general timeout exception; {@code false} otherwise
+     */
+    private boolean isTimeout(Throwable exception) {
+        Throwable current = exception;
+
+        while (current != null) {
+            if (current instanceof SocketTimeoutException
+                    || current instanceof TimeoutException) {
+                return true;
+            }
+
+            current = current.getCause();
+        }
+
+        return false;
     }
 }
