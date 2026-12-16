@@ -123,10 +123,13 @@ class SiscomexAuthenticationClientTest {
                 .andExpect(header("Role-Type", "IMPEXP"))
                 .andRespond(withSuccess().headers(responseHeaders));
 
-        assertThrows(
-                NumberFormatException.class,
+        IllegalStateException exception = assertThrows(
+                IllegalStateException.class,
                 () -> client.authenticate(SiscomexRoleType.IMPEXP)
         );
+
+        assertTrue(exception.getMessage().contains("invalid token expiration"));
+        assertTrue(exception.getCause() instanceof NumberFormatException);
 
         server.verify();
     }

@@ -43,18 +43,13 @@ public class SiscomexDuimpStatusMapper {
     }
 
     public Optional<DeclarationStatus> mapResponse(String response) {
-        try {
-            JsonNode root = jsonMapper.readTree(response);
+        JsonNode root = jsonMapper.readTree(response);
 
-            String siscomexStatus = root
-                    .path("situacao")
-                    .path("situacaoDuimp")
-                    .asString(null);
+        String siscomexStatus = root
+                .path("situacao")
+                .path("situacaoDuimp")
+                .asString(null);
 
-            return map(siscomexStatus);
-        } catch (RuntimeException exception) {
-            return Optional.empty();
-        }
+        return map(siscomexStatus);
     }
-
 }

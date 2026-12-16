@@ -6,6 +6,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import dev.abacaxi.siscomexintegration.application.exception.InvalidRequestException;
 import dev.abacaxi.siscomexintegration.application.port.out.SiscomexDuimpPort;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -43,7 +44,7 @@ class CreateDuimpDraftServiceTest {
     @Test
     void shouldRejectNullRequestBody() {
         assertThrows(
-                IllegalArgumentException.class,
+                InvalidRequestException.class,
                 () -> service.create(null)
         );
     }
@@ -51,7 +52,7 @@ class CreateDuimpDraftServiceTest {
     @Test
     void shouldRejectBlankRequestBody() {
         assertThrows(
-                IllegalArgumentException.class,
+                InvalidRequestException.class,
                 () -> service.create("  ")
         );
     }

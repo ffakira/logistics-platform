@@ -85,6 +85,10 @@ class SiscomexWebhookNotificationLockIntegrationTest {
 
     @DynamicPropertySource
     static void configureDatasource(DynamicPropertyRegistry registry) {
+        registry.add("siscomex.base-url", () -> "https://localhost");
+        registry.add("siscomex.client-id", () -> "test-client");
+        registry.add("siscomex.client-secret", () -> "test-secret");
+
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         registry.add("spring.datasource.username", POSTGRES::getUsername);
         registry.add("spring.datasource.password", POSTGRES::getPassword);

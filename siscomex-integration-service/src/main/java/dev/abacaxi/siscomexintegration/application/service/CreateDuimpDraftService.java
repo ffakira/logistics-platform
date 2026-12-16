@@ -1,5 +1,6 @@
 package dev.abacaxi.siscomexintegration.application.service;
 
+import dev.abacaxi.siscomexintegration.application.exception.InvalidRequestException;
 import dev.abacaxi.siscomexintegration.application.port.in.CreateDuimpDraftUseCase;
 import dev.abacaxi.siscomexintegration.application.port.out.SiscomexDuimpPort;
 
@@ -8,27 +9,34 @@ import dev.abacaxi.siscomexintegration.application.port.out.SiscomexDuimpPort;
  *
  * <p>Request validation is limited to ensuring that a JSON payload is
  * supplied. Regulatory and business validation remains the responsibility
- * of Siscomex.
+ * of Siscomex.</p>
  */
 public class CreateDuimpDraftService implements CreateDuimpDraftUseCase {
 
     private final SiscomexDuimpPort siscomexDuimpPort;
 
+    /**
+     * Creates a service for submitting DUIMP draft creation requests.
+     *
+     * @param siscomexDuimpPort port used to communicate with Siscomex
+     */
     public CreateDuimpDraftService(SiscomexDuimpPort siscomexDuimpPort) {
         this.siscomexDuimpPort = siscomexDuimpPort;
     }
 
     /**
-     * Delegates DUIMP draft creation to the Siscomex outbound port.
+     * Creates a DUIMP draft through Siscomex.
      *
      * @param requestBody JSON representation of the DUIMP cover
      * @return the response body returned by Siscomex
-     * @throws IllegalArgumentException if the request body is null or blank
+     * @throws InvalidRequestException if the request body is null or blank
      */
     @Override
     public String create(String requestBody) {
         if (requestBody == null || requestBody.isBlank()) {
-            throw new IllegalArgumentException("DUIMP request body is required");
+            throw new InvalidRequestException(
+                    "DUIMP request body is required"
+            );
         }
 
         return siscomexDuimpPort.createDuimpDraft(requestBody);

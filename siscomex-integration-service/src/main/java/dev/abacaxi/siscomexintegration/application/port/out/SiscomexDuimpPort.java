@@ -21,7 +21,9 @@ public interface SiscomexDuimpPort {
 
     String getDuimpItemsModel(
             String declarationNumber,
-            String version
+            String version,
+            int initialItem,
+            int pageSize
     );
 
     String getDuimpRegistrationModel(
@@ -120,4 +122,8 @@ public interface SiscomexDuimpPort {
             String declarationNumber,
             String version
     );
+
+    String getDocumentTypesByOperation(String operationType);
+
+    String getDocumentTypeKeywords(String documentTypeId);
 }

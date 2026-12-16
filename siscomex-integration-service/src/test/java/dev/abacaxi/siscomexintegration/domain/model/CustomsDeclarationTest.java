@@ -77,10 +77,16 @@ class CustomsDeclarationTest {
 
         declaration.updateStatus(DeclarationStatus.CLEARED);
 
+        DeclarationStatus originalStatus = declaration.getStatus();
+        var originalUpdatedAt = declaration.getUpdatedAt();
+
         assertThrows(
                 InvalidDeclarationTransitionException.class,
                 () -> declaration.updateStatus(DeclarationStatus.PROCESSING)
         );
+
+        assertEquals(originalStatus, declaration.getStatus());
+        assertEquals(originalUpdatedAt, declaration.getUpdatedAt());
     }
 
     @Test

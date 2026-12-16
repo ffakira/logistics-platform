@@ -80,9 +80,16 @@ public class SiscomexDuimpAdapter implements SiscomexDuimpPort {
     @Override
     public String getDuimpItemsModel(
             String declarationNumber,
-            String version
+            String version,
+            int initialItem,
+            int pageSize
     ) {
-        return client.getDuimpItemsModel(declarationNumber, version);
+        return client.getDuimpItemsModel(
+                declarationNumber,
+                version,
+                initialItem,
+                pageSize
+        );
     }
 
     @Override
@@ -216,5 +223,15 @@ public class SiscomexDuimpAdapter implements SiscomexDuimpPort {
                 version,
                 requestBody
         );
+    }
+
+    @Override
+    public String getDocumentTypesByOperation(String operationType) {
+        return client.getDocumentTypesByOperation(operationType);
+    }
+    
+    @Override
+    public String getDocumentTypeKeywords(String documentTypeId) {
+        return client.getDocumentTypeKeywords(documentTypeId);
     }
 }

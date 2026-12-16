@@ -8,6 +8,8 @@ import java.util.concurrent.ConcurrentMap;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import dev.abacaxi.siscomexintegration.infrastructure.siscomex.client.SiscomexAuthenticationClient;
 import dev.abacaxi.siscomexintegration.infrastructure.siscomex.client.SiscomexAuthenticationClient.AuthenticationResponse;
@@ -15,6 +17,9 @@ import dev.abacaxi.siscomexintegration.infrastructure.siscomex.configuration.Sis
 
 @Component
 public class SiscomexTokenProvider {
+
+    private static final Logger log =
+            LoggerFactory.getLogger(SiscomexTokenProvider.class);
 
     private static final long EXPIRATION_SAFETY_MARGIN_SECONDS = 30;
 
@@ -65,25 +70,45 @@ public class SiscomexTokenProvider {
     ) {
         synchronized (locks.get(roleType)) {
             AuthenticationResponse currentToken = tokens.get(roleType);
-
+    
             if (currentToken == null) {
                 return;
             }
-
+    
             String csrfToken = headers.getFirst("X-CSRF-Token");
             String expiration = headers.getFirst("X-CSRF-Expiration");
-
-            if (csrfToken == null || expiration == null) {
+    
+            if (csrfToken == null || csrfToken.isBlank()
+                    || expiration == null || expiration.isBlank()) {
                 return;
             }
+    
+            try {
+                tokens.put(
+                        roleType,
+                        new AuthenticationResponse(
+                                currentToken.token(),
+                                csrfToken,
+                                parseExpiration(expiration)
+                        )
+                );
+            } catch (IllegalStateException exception) {
+                log.warn(
+                        "Ignoring invalid Siscomex token renewal metadata for role {}",
+                        roleType,
+                        exception
+                );
+            }
+        }
+    }
 
-            tokens.put(
-                    roleType,
-                    new AuthenticationResponse(
-                            currentToken.token(),
-                            csrfToken,
-                            Instant.ofEpochMilli(Long.parseLong(expiration))
-                    )
+    private Instant parseExpiration(String expiration) {
+        try {
+            return Instant.ofEpochMilli(Long.parseLong(expiration));
+        } catch (NumberFormatException exception) {
+            throw new IllegalStateException(
+                    "Siscomex token renewal response contains an invalid expiration",
+                    exception
             );
         }
     }
