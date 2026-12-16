@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -25,6 +26,8 @@ import dev.abacaxi.siscomexintegration.application.port.in.GetDuimpModelUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.GetDuimpRegistrationModelUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.SaveDuimpItemsUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.UpdateDuimpItemsUseCase;
+import dev.abacaxi.siscomexintegration.application.port.in.DeleteDuimpItemUseCase;
+import dev.abacaxi.siscomexintegration.application.port.in.UpdateDuimpUseCase;
 import dev.abacaxi.siscomexintegration.application.port.out.SiscomexDuimpPort;
 
 /**
@@ -60,6 +63,8 @@ public class CustomsDeclarationConsultationController {
     private final SaveDuimpItemsUseCase saveDuimpItems;
     private final UpdateDuimpItemsUseCase updateDuimpItems;
     private final SiscomexDuimpPort siscomexDuimpPort;
+    private final UpdateDuimpUseCase updateDuimp;
+    private final DeleteDuimpItemUseCase deleteDuimpItem;
 
     public CustomsDeclarationConsultationController(
             ConsultCustomsDeclarationUseCase consultCustomsDeclaration,
@@ -69,7 +74,9 @@ public class CustomsDeclarationConsultationController {
             GetDuimpRegistrationModelUseCase getDuimpRegistrationModel,
             SaveDuimpItemsUseCase saveDuimpItems,
             UpdateDuimpItemsUseCase updateDuimpItems,
-            SiscomexDuimpPort siscomexDuimpPort
+            SiscomexDuimpPort siscomexDuimpPort,
+            UpdateDuimpUseCase updateDuimp,
+            DeleteDuimpItemUseCase deleteDuimpItem
     ) {
         this.consultCustomsDeclaration = consultCustomsDeclaration;
         this.createDuimpDraft = createDuimpDraft;
@@ -79,6 +86,8 @@ public class CustomsDeclarationConsultationController {
         this.saveDuimpItems = saveDuimpItems;
         this.updateDuimpItems = updateDuimpItems;
         this.siscomexDuimpPort = siscomexDuimpPort;
+        this.updateDuimp = updateDuimp;
+        this.deleteDuimpItem = deleteDuimpItem;
     }
 
     /**
@@ -439,6 +448,69 @@ public class CustomsDeclarationConsultationController {
                         version,
                         itemNumber
                 ));
+    }
+
+    /**
+     * Updates general data for a DUIMP draft.
+     *
+     * <p>Corresponds to the Siscomex operation:
+     * {@code PUT /duimp/{numero-duimp}/{versao-duimp}}.
+     *
+     * @param number DUIMP number
+     * @param version DUIMP version
+     * @param requestBody updated DUIMP general data
+     * @return HTTP 200 with the Siscomex response
+     */
+    @PutMapping(
+            value = "/siscomex/{number}/{version}",
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public ResponseEntity<String> updateDuimp(
+            @PathVariable String number,
+            @PathVariable String version,
+            @RequestBody String requestBody
+    ) {
+        String response = updateDuimp.update(
+                number,
+                version,
+                requestBody
+        );
+    
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(response);
+    }
+    
+    /**
+     * Deletes an item from a DUIMP draft.
+     *
+     * <p>Corresponds to the Siscomex operation:
+     * {@code DELETE /duimp/{numero-duimp}/{versao-duimp}/itens/{numero-item}}.
+     *
+     * @param number DUIMP number
+     * @param version DUIMP version
+     * @param itemNumber item number
+     * @return HTTP 200 with the Siscomex response
+     */
+    @DeleteMapping(
+            value = "/siscomex/{number}/{version}/items/{itemNumber}",
+            produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public ResponseEntity<String> deleteDuimpItem(
+            @PathVariable String number,
+            @PathVariable String version,
+            @PathVariable String itemNumber
+    ) {
+        String response = deleteDuimpItem.delete(
+                number,
+                version,
+                itemNumber
+        );
+    
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(response);
     }
 
     /**

@@ -27,6 +27,8 @@ import dev.abacaxi.siscomexintegration.application.port.in.RegisterCustomsDeclar
 import dev.abacaxi.siscomexintegration.application.port.in.SaveDuimpItemsUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.SiscomexCatpUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.UpdateDuimpItemsUseCase;
+import dev.abacaxi.siscomexintegration.application.port.in.DeleteDuimpItemUseCase;
+import dev.abacaxi.siscomexintegration.application.port.in.UpdateDuimpUseCase;
 import dev.abacaxi.siscomexintegration.application.port.out.CustomsDeclarationRepository;
 import dev.abacaxi.siscomexintegration.application.port.out.SiscomexDuimpPort;
 import dev.abacaxi.siscomexintegration.infrastructure.security.SecurityConfiguration;
@@ -52,7 +54,7 @@ class CustomsDeclarationSecurityTest {
     private static final String IMPORT_MANAGEMENT_SERVICE_CLIENT =
             "logistics-import-management-service";
 
-    private static final String CNPJ_ROOT = "06415251929";
+    private static final String CNPJ_ROOT = "27088559056";
 
     private static final UUID DECLARATION_ID =
             UUID.fromString("00000000-0000-0000-0000-000000000001");
@@ -98,6 +100,12 @@ class CustomsDeclarationSecurityTest {
 
     @MockitoBean
     private SiscomexCatpUseCase siscomexCatpUseCase;
+
+    @MockitoBean
+    private UpdateDuimpUseCase updateDuimpUseCase;
+
+    @MockitoBean
+    private DeleteDuimpItemUseCase deleteDuimpItemUseCase;
 
     @Test
     void shouldRejectUnauthenticatedDeclarationRead() throws Exception {

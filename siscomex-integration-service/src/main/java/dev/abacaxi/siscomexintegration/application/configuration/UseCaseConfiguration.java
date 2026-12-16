@@ -14,6 +14,8 @@ import dev.abacaxi.siscomexintegration.application.port.in.RegisterCustomsDeclar
 import dev.abacaxi.siscomexintegration.application.port.in.SaveDuimpItemsUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.SiscomexCatpUseCase;
 import dev.abacaxi.siscomexintegration.application.port.in.UpdateDuimpItemsUseCase;
+import dev.abacaxi.siscomexintegration.application.port.in.DeleteDuimpItemUseCase;
+import dev.abacaxi.siscomexintegration.application.port.in.UpdateDuimpUseCase;
 import dev.abacaxi.siscomexintegration.application.port.out.CustomsDeclarationConsultationRepository;
 import dev.abacaxi.siscomexintegration.application.port.out.CustomsDeclarationRepository;
 import dev.abacaxi.siscomexintegration.application.port.out.SiscomexCatpPort;
@@ -32,6 +34,8 @@ import dev.abacaxi.siscomexintegration.application.service.RegisterCustomsDeclar
 import dev.abacaxi.siscomexintegration.application.service.SaveDuimpItemsService;
 import dev.abacaxi.siscomexintegration.application.service.SiscomexCatpService;
 import dev.abacaxi.siscomexintegration.application.service.UpdateDuimpItemsService;
+import dev.abacaxi.siscomexintegration.application.service.DeleteDuimpItemService;
+import dev.abacaxi.siscomexintegration.application.service.UpdateDuimpService;
 import dev.abacaxi.siscomexintegration.infrastructure.siscomex.duimp.mapper.SiscomexDuimpStatusMapper;
 
 /**
@@ -133,5 +137,19 @@ public class UseCaseConfiguration {
             SiscomexCatpPort siscomexCatpPort
     ) {
         return new SiscomexCatpService(siscomexCatpPort);
+    }
+
+    @Bean
+    UpdateDuimpUseCase updateDuimpUseCase(
+            SiscomexDuimpPort siscomexDuimpPort
+    ) {
+        return new UpdateDuimpService(siscomexDuimpPort);
+    }
+    
+    @Bean
+    DeleteDuimpItemUseCase deleteDuimpItemUseCase(
+            SiscomexDuimpPort siscomexDuimpPort
+    ) {
+        return new DeleteDuimpItemService(siscomexDuimpPort);
     }
 }

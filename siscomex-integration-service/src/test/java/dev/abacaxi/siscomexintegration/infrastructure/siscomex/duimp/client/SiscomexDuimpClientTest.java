@@ -314,4 +314,76 @@ class SiscomexDuimpClientTest {
         assertEquals(expectedResponse, response);
         server.verify();
     }
+
+    @Test
+    void shouldUpdateDuimpGeneralData() {
+        String requestBody = """
+                {"identificacao":{"versao":"0000"}}
+                """;
+    
+        String expectedResponse = """
+                {"resultado":"atualizado"}
+                """;
+    
+        server.expect(requestTo(
+                        BASE_URL + "/duimp-api/api/ext/duimp/"
+                                + DUIMP_NUMBER + "/" + VERSION
+                ))
+                .andExpect(method(HttpMethod.PUT))
+                .andExpect(header(
+                        "Accept",
+                        MediaType.APPLICATION_JSON_VALUE
+                ))
+                .andExpect(header(
+                        "Content-Type",
+                        MediaType.APPLICATION_JSON_VALUE
+                ))
+                .andExpect(content().json(requestBody))
+                .andRespond(withSuccess(
+                        expectedResponse,
+                        MediaType.APPLICATION_JSON
+                ));
+    
+        String response = client.updateDuimp(
+                DUIMP_NUMBER,
+                VERSION,
+                requestBody
+        );
+    
+        assertEquals(expectedResponse, response);
+        server.verify();
+    }
+    
+    @Test
+    void shouldDeleteDuimpItem() {
+        String itemNumber = "1";
+    
+        String expectedResponse = """
+                {"resultado":"excluido"}
+                """;
+    
+        server.expect(requestTo(
+                        BASE_URL + "/duimp-api/api/ext/duimp/"
+                                + DUIMP_NUMBER + "/" + VERSION
+                                + "/itens/" + itemNumber
+                ))
+                .andExpect(method(HttpMethod.DELETE))
+                .andExpect(header(
+                        "Accept",
+                        MediaType.APPLICATION_JSON_VALUE
+                ))
+                .andRespond(withSuccess(
+                        expectedResponse,
+                        MediaType.APPLICATION_JSON
+                ));
+    
+        String response = client.deleteDuimpItem(
+                DUIMP_NUMBER,
+                VERSION,
+                itemNumber
+        );
+    
+        assertEquals(expectedResponse, response);
+        server.verify();
+    }
 }
