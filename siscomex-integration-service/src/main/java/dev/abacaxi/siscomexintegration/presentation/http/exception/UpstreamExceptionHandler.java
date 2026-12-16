@@ -111,9 +111,8 @@ public class UpstreamExceptionHandler {
     /**
      * Handles HTTP error responses returned by upstream Siscomex services.
      *
-     * <p>Selected client error statuses are preserved. Rate limiting is
-     * translated to 503 Service Unavailable, while other upstream failures
-     * are translated to 502 Bad Gateway.</p>
+     * <p>Known upstream error fields are exposed as structured properties
+     * without forwarding the raw response body.</p>
      *
      * @param exception the exception containing the upstream HTTP response
      * @return a response containing the mapped HTTP status and Problem Detail
@@ -123,12 +122,17 @@ public class UpstreamExceptionHandler {
             RestClientResponseException exception
     ) {
         HttpStatus status = mapUpstreamStatus(exception.getStatusCode().value());
-
+    
         ProblemDetail detail = problem(
                 status,
-                "Upstream service error",
+                status == HttpStatus.UNPROCESSABLE_CONTENT
+                        ? "Siscomex validation failed"
+                        : "Upstream service error",
                 "The customs service could not complete the request."
         );
+
+        SiscomexErrorParser.parse(exception.getResponseBodyAsString())
+                .ifPresent(error -> detail.setProperty("siscomex", error));
 
         return ResponseEntity.status(status).body(detail);
     }

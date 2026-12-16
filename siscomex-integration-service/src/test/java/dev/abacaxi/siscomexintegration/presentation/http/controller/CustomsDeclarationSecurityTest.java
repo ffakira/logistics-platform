@@ -40,7 +40,8 @@ import dev.abacaxi.siscomexintegration.application.port.out.CustomsDeclarationRe
 import dev.abacaxi.siscomexintegration.infrastructure.security.SecurityConfiguration;
 import dev.abacaxi.siscomexintegration.infrastructure.security.ServiceAuthorization;
 
-@WebMvcTest(controllers = {
+@WebMvcTest(
+    controllers = {
         CustomsDeclarationController.class,
         CustomsDeclarationConsultationController.class,
         DuimpDraftController.class,
@@ -49,7 +50,13 @@ import dev.abacaxi.siscomexintegration.infrastructure.security.ServiceAuthorizat
         DuimpRegistrationController.class,
         EDocexController.class,
         SiscomexCatpController.class
-})
+    },
+    properties = {
+        "siscomex.base-url=https://localhost",
+        "siscomex.client-id=test-client",
+        "siscomex.client-secret=test-secret"
+    }
+)
 @TestPropertySource(properties = {
         "spring.cloud.config.enabled=false",
         "spring.cloud.config.import-check.enabled=false"
