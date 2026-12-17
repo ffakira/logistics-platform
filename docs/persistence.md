@@ -1,33 +1,39 @@
-# Persistence Architecture
+# Arquitetura de Persistência
 
-## Repository Pattern
+## Padrão Repository
 
-The application layer defines repository interfaces (ports). Infrastructure implements those interfaces using Spring Data JPA and PostgreSQL.
+A camada de aplicação define interfaces de repositório (*ports*). A camada de infraestrutura implementa essas interfaces utilizando Spring Data JPA e PostgreSQL.
 
-The application depends on abstractions rather than database-specific implementations.
+A aplicação depende de abstrações, e não de implementações específicas do banco de dados.
 
-## Domain Model vs Persistence Model
+## Modelo de Domínio e Modelo de Persistência
 
-Domain objects represent business concepts and enforce business rules.
+Os objetos de domínio representam conceitos de negócio e aplicam as regras correspondentes.
 
-JPA entities represent the database structure and persistence lifecycle.
+As entidades JPA representam a estrutura do banco de dados e o ciclo de vida da persistência.
 
-They are deliberately separate. A mapper translates between the two representations.
+Essas representações são intencionalmente separadas. Um mapper é responsável por converter entre os dois modelos.
 
-## Transaction Boundaries
+## Limites Transacionais
 
-Shipment acceptance must persist the shipment, its sender and recipient addresses, and its initial tracking event in a single database transaction.
+A aceitação de uma remessa deve persistir a remessa, os endereços do remetente e do destinatário e o evento inicial de rastreamento dentro de uma única transação de banco de dados.
 
-If any operation fails, the transaction must roll back.
+Se qualquer operação falhar, toda a transação deve sofrer rollback.
 
-## Optimistic Locking
+Essa garantia evita que uma remessa seja criada parcialmente, sem seus dados relacionados ou seu evento inicial de rastreamento.
 
-The `shipments.version` column will support optimistic locking through JPA's `@Version` annotation. This helps prevent concurrent updates from silently overwriting one another.
+## Controle de Concorrência
 
-## Technology
+A coluna `shipments.version` está prevista para implementar controle de concorrência otimista por meio da anotação JPA `@Version`.
+
+Esse mecanismo permite detectar atualizações concorrentes e evitar que uma operação sobrescreva silenciosamente alterações realizadas por outra transação.
+
+A implementação deve ser considerada concluída somente após a configuração da entidade, a migração correspondente e os testes de concorrência.
+
+## Tecnologias
 
 - Spring Data JPA
 - Hibernate
 - PostgreSQL
 - Flyway
-- Spring transaction management
+- Gerenciamento de transações do Spring

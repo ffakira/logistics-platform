@@ -1,34 +1,32 @@
 # Config Server
 
-Centralised configuration service for the Logistics Platform, built with Spring Boot and Spring Cloud Config Server.
+Serviço centralizado de configuração da Logistics Platform, desenvolvido com Spring Boot e Spring Cloud Config Server.
 
-The Config Server provides application-specific configuration to distributed services through a central HTTP endpoint. It currently uses Spring Cloud Config's native filesystem backend to read configuration files from the `config-repo` directory.
+O Config Server disponibiliza configurações específicas para cada aplicação por meio de endpoints HTTP. Atualmente, utiliza o backend nativo (*native filesystem backend*) do Spring Cloud Config para ler arquivos `.properties` do diretório `config-repo`.
 
-## Responsibilities
+## Responsabilidades
 
-The Config Server is responsible for:
+- Disponibilizar configurações externas às aplicações Spring Boot.
+- Resolver configurações pelo nome da aplicação e perfil ativo.
+- Centralizar propriedades compartilhadas da plataforma.
+- Permitir sobrescrita de valores por variáveis de ambiente.
+- Manter as configurações separadas dos projetos individuais dos serviços.
 
-- Serving externalised configuration to Spring Boot applications.
-- Resolving configuration by application name and profile.
-- Providing a central configuration endpoint for platform services.
-- Supporting environment-specific configuration through Spring property resolution.
-- Keeping application configuration separate from individual service codebases.
+O Config Server não é responsável por dados de negócio nem participa diretamente dos fluxos de importação ou das operações aduaneiras.
 
-It does not own business data or participate in shipment and customs workflows.
+## Stack tecnológica
 
-## Technology Stack
-
-| Area | Technology |
+| Área | Tecnologia |
 |---|---|
-| Language | Java 25 |
+| Linguagem | Java 25 |
 | Framework | Spring Boot 4.2.0 |
-| Configuration management | Spring Cloud Config 2026.0.0 |
-| Configuration backend | Native filesystem |
-| Monitoring | Spring Boot Actuator |
+| Gerenciamento de configuração | Spring Cloud Config 2026.0.0 |
+| Backend de configuração | Native filesystem |
+| Monitoramento | Spring Boot Actuator |
 | Build | Maven |
-| Containerisation | Docker |
+| Contêineres | Docker |
 
-## Project Structure
+## Estrutura do projeto
 
 ```text
 config-server/
@@ -43,9 +41,15 @@ config-server/
 └── mvnw
 ```
 
-## Configuration
+## Configuração
 
-The application is configured through `src/main/resources/application.properties`:
+O serviço é configurado em:
+
+```text
+src/main/resources/application.properties
+```
+
+Configuração atual:
 
 ```properties
 spring.application.name=config-server
@@ -57,15 +61,17 @@ spring.profiles.active=native
 spring.cloud.config.server.native.search-locations=file:../config-repo
 ```
 
-### Native Backend
+### Backend nativo
 
-The `native` profile configures Spring Cloud Config to read configuration from the local filesystem.
+O perfil `native` instrui o Spring Cloud Config a carregar os arquivos diretamente do sistema de arquivos.
 
-```properties
-spring.cloud.config.server.native.search-locations=file:../config-repo
+Na execução local, o diretório utilizado é:
+
+```text
+file:../config-repo
 ```
 
-The configuration directory contains the property files for the platform applications:
+A estrutura atual do repositório de configuração é:
 
 ```text
 config-repo/
@@ -74,67 +80,79 @@ config-repo/
 └── siscomex-integration-service.properties
 ```
 
-The Config Server resolves these files according to the requesting application's name and active profile.
+O Config Server resolve os arquivos de acordo com o nome da aplicação e o perfil solicitado.
 
-## Configuration API
+## API de configuração
 
-The Config Server exposes configuration through Spring Cloud Config's HTTP API.
+O Spring Cloud Config disponibiliza as propriedades por meio de uma API HTTP.
 
-Endpoint format:
+Formato:
 
 ```http
 GET /{application}/{profile}
 ```
 
-Available application configuration:
+### Aplicações configuradas
 
-| Application | Endpoint |
+| Aplicação | Endpoint |
 |---|---|
 | API Gateway | `GET /api-gateway/default` |
-| Shipment Service | `GET /import-management-service/default` |
-| Custom Services | `GET /siscomex-integration-service/default` |
+| Import Management Service | `GET /import-management-service/default` |
+| Siscomex Integration Service | `GET /siscomex-integration-service/default` |
 
-Local examples:
+### Exemplos
+
+Consultar a configuração do API Gateway:
 
 ```bash
 curl http://localhost:8888/api-gateway/default
 ```
 
+Consultar a configuração do Import Management Service:
+
 ```bash
 curl http://localhost:8888/import-management-service/default
 ```
+
+Consultar a configuração do Siscomex Integration Service:
 
 ```bash
 curl http://localhost:8888/siscomex-integration-service/default
 ```
 
-Successful responses contain the resolved configuration property sources and associated metadata.
+Uma resposta bem-sucedida contém as propriedades resolvidas, suas fontes e os metadados correspondentes.
 
-## Client Integration
+## Integração com as aplicações
 
-Applications consume centralised configuration through Spring Boot configuration imports.
+As aplicações Spring Boot consomem as configurações centralizadas utilizando `spring.config.import`.
 
-Example:
+Exemplo para execução local:
 
 ```properties
 spring.config.import=optional:configserver:http://localhost:8888
 ```
 
-In Docker Compose, the Config Server hostname is used instead:
+No Docker Compose:
 
-```text
-optional:configserver:http://config-server:8888
+```properties
+spring.config.import=optional:configserver:http://config-server:8888
 ```
 
-The platform currently configures the API Gateway, Shipment Service, and Custom Services as Config Server clients.
+O prefixo `optional:` permite que a aplicação continue sua inicialização quando o Config Server estiver indisponível.
 
-The `optional:` prefix allows an application to continue startup when the Config Server is unavailable. This is a deliberate availability trade-off: it also means a client may start without receiving centrally managed configuration.
+Essa escolha favorece a disponibilidade, mas também significa que uma aplicação pode iniciar sem carregar as propriedades centralizadas. Portanto, a inicialização bem-sucedida não garante que todas as configurações remotas tenham sido carregadas.
+
+As aplicações atualmente integradas são:
+
+- `api-gateway`
+- `import-management-service`
+- `siscomex-integration-service`
 
 ## Docker Compose
 
-The Config Server is built using the repository's shared Dockerfile.
+O Config Server utiliza o Dockerfile compartilhado na raiz do repositório.
 
-Its Compose configuration:
+Sua configuração no `compose.yml`:
 
 ```yaml
 config-server:
@@ -153,87 +171,104 @@ config-server:
     - ./config-repo:/config-repo:ro
 ```
 
-The host configuration directory is mounted into the container as read-only.
+O diretório `config-repo` do host é montado no contêiner como somente leitura.
 
-This allows configuration files to remain in the repository while the Config Server reads them from the container filesystem.
+Isso permite que os arquivos de configuração permaneçam versionados no repositório, enquanto o Config Server os consome sem modificar seu conteúdo.
 
-### Start the service
+### Inicializar o serviço
 
-Run from the platform repository root:
+Execute na raiz do repositório:
 
 ```bash
 docker compose up -d --build config-server
 ```
 
-Inspect its status:
+Verifique o estado do contêiner:
 
 ```bash
 docker compose ps config-server
 ```
 
-Inspect logs:
+Consulte os logs:
 
 ```bash
 docker compose logs -f config-server
 ```
 
-Check application health:
+Verifique a saúde da aplicação:
 
 ```bash
 curl http://localhost:8888/actuator/health
 ```
 
-## Operational Considerations
+## Considerações operacionais
 
-### Configuration availability
+### Disponibilidade da configuração
 
-The Config Server is a shared infrastructure dependency for applications that import remote configuration.
+O Config Server é uma dependência compartilhada pelas aplicações que importam configurações remotas.
 
-The current Compose setup uses health checks and service dependencies to wait for Config Server health before starting its clients.
+O Docker Compose utiliza healthchecks e dependências de inicialização para aguardar a disponibilidade do serviço antes de iniciar seus clientes.
 
-However, client imports are optional. Startup ordering does not guarantee that a client has successfully loaded every remote property.
+Entretanto, como a importação utiliza o prefixo `optional:`, a ordem de inicialização não garante que todas as propriedades tenham sido carregadas com sucesso.
 
-### Configuration changes
+### Alterações nas configurações
 
-The native backend reads configuration from the mounted filesystem. Changes to property files can be made in `config-repo`.
+O backend nativo lê os arquivos diretamente do sistema de arquivos.
 
-The current implementation does not configure a distributed refresh mechanism or automatic propagation of changed properties to running clients. Do not assume that changing a file automatically refreshes application configuration.
+As alterações devem ser realizadas no diretório:
 
-### Security
+```text
+config-repo/
+```
 
-The current Config Server does not define authentication or authorisation for its configuration endpoints.
+A implementação atual não configura um mecanismo distribuído de refresh nem a propagação automática de alterações para aplicações em execução.
 
-Configuration containing credentials or secrets must not be committed to the repository. Supply sensitive values through environment variables or an appropriate secrets-management solution.
+Portanto, modificar um arquivo `.properties` não garante que os serviços consumidores atualizem suas configurações automaticamente. Dependendo da propriedade alterada, será necessário reiniciar a aplicação.
 
-## Current Scope
+### Segurança
 
-Implemented:
+Os endpoints de configuração atualmente não possuem autenticação ou autorização próprias.
+
+Consequentemente:
+
+- Não disponibilize o Config Server publicamente sem controles adicionais.
+- Não armazene senhas, tokens ou credenciais diretamente nos arquivos versionados.
+- Utilize variáveis de ambiente para valores sensíveis.
+- Restrinja o acesso à rede aos serviços que realmente precisam consumir configurações.
+- Considere autenticação e autorização antes de uma implantação em produção.
+
+## Escopo atual
+
+### Implementado
 
 - [x] Spring Cloud Config Server.
-- [x] Native filesystem configuration backend.
-- [x] Application-specific configuration resolution.
-- [x] HTTP configuration endpoints.
-- [x] Docker Compose integration.
-- [x] Read-only configuration directory mount.
-- [x] Actuator health endpoint.
+- [x] Backend nativo baseado no sistema de arquivos.
+- [x] Resolução de configuração por aplicação e perfil.
+- [x] Endpoints HTTP de configuração.
+- [x] Integração com API Gateway.
+- [x] Integração com Import Management Service.
+- [x] Integração com Siscomex Integration Service.
+- [x] Integração com Docker Compose.
+- [x] Montagem somente leitura do diretório de configuração.
+- [x] Endpoint Actuator de saúde.
 
-Potential future improvements:
+### Melhorias futuras
 
-- [ ] Git-backed configuration repository.
-- [ ] Authentication and authorisation for configuration endpoints.
-- [ ] Encrypted configuration properties.
-- [ ] Environment-specific profiles for development, staging, and production.
-- [ ] Configuration refresh and propagation.
-- [ ] Configuration versioning and change auditing.
-- [ ] High availability and operational resilience.
+- [ ] Backend de configuração baseado em Git.
+- [ ] Autenticação e autorização dos endpoints.
+- [ ] Propriedades criptografadas.
+- [ ] Perfis específicos para desenvolvimento, homologação e produção.
+- [ ] Refresh e propagação de configurações.
+- [ ] Versionamento e auditoria de alterações.
+- [ ] Alta disponibilidade e resiliência operacional.
 
-These items are future improvements, not existing capabilities.
+Essas melhorias são possibilidades futuras e não fazem parte das capacidades implementadas atualmente.
 
-## Related Documentation
+## Documentação relacionada
 
-- [Configuration Repository](../config-repo/README.md)
+- [Repositório de Configuração](../config-repo/README.md)
 - [API Gateway](../api-gateway/README.md)
-- [Shipment Service](../import-management-service/README.md)
-- [Custom Services](../siscomex-integration-service/README.md)
+- [Import Management Service](../import-management-service/README.md)
+- [Siscomex Integration Service](../siscomex-integration-service/README.md)
 - [Discovery Server](../discovery-server/README.md)
-- [Project Overview](../README.md)
+- [Visão Geral da Plataforma](../README.md)

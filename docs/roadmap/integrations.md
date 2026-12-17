@@ -1,79 +1,94 @@
-# Logistics Platform Integration Roadmap
+# Roadmap de Integrações
 
-**Status:** In progress  
-**Last updated:** 2026-12-13  
-**Target for first milestone:** 2026-12-15
+**Status:** Em andamento  
+**Última atualização:** 16/12/2026
 
-## 1. Objective
+## 1. Objetivo
 
-Build a production-oriented logistics integration platform connecting internal microservices with external customs systems, particularly Brazil's Siscomex Portal Único.
+Evoluir a plataforma de logística e integração aduaneira, conectando os serviços internos ao Portal Único Siscomex.
 
-The project demonstrates practical engineering capabilities in:
+O foco atual é compreender e implementar corretamente os processos de importação e o ciclo de vida da DUIMP antes de introduzir novas abstrações ou expandir a arquitetura.
 
-- Distributed systems and microservice architecture.
-- External REST API integrations.
-- Secure credential and authentication management.
-- Event-driven communication.
-- Data consistency and idempotency.
-- Resilience and fault tolerance.
-- Observability and auditability.
-- Automated testing and CI/CD.
+Este roadmap acompanha a evolução de:
 
-This roadmap is the source of truth for integration development. Tasks should be marked complete only after implementation and verification.
+- Gerenciamento de operações de importação.
+- Ciclo de vida das declarações aduaneiras.
+- Integração com as APIs do Siscomex.
+- Autenticação e gerenciamento de credenciais externas.
+- Recebimento e processamento de notificações.
+- Comunicação HTTP entre serviços.
+- Consistência dos dados e tratamento de falhas.
+- Testes, segurança e observabilidade.
 
----
+Uma tarefa só deve ser marcada como concluída após implementação e verificação.
 
-## 2. Current Architecture
+## 2. Arquitetura atual
 
-### Services and infrastructure
+### Serviços e infraestrutura
 
-| Component | Responsibility |
+| Componente | Responsabilidade |
 |---|---|
-| API Gateway | External API entry point |
-| Shipment Service | Shipment lifecycle and shipment-related data |
-| Custom Services | Customs declarations and customs operations |
-| Config Server | Centralised application configuration |
-| Eureka | Service discovery |
-| PostgreSQL | Persistent application data |
-| Kafka | Asynchronous inter-service communication |
-| Keycloak | Identity and access management |
+| API Gateway | Entrada HTTP, roteamento e validação de JWT |
+| Import Management Service | Operações de importação e gerenciamento de remessas |
+| Siscomex Integration Service | Declarações aduaneiras e integração com o Siscomex |
+| Config Server | Configuração centralizada |
+| Discovery Server | Registro e descoberta de serviços |
+| PostgreSQL | Persistência dos dados da aplicação |
+| Keycloak | Identidade e controle de acesso |
 
-### Integration principles
+### Comunicação entre serviços
 
-1. Each service owns its database tables and business data.
-2. Services communicate through explicit APIs or asynchronous events.
-3. No service directly accesses another service's tables.
-4. External integrations must handle timeouts, failures and authentication expiry.
-5. Operations must be observable and auditable.
-6. Repeated requests and events must not create duplicate business operations.
-7. Message delivery guarantees and recovery behaviour must be explicit.
+Os serviços de negócio se comunicam por APIs HTTP explícitas.
+
+O `import-management-service` consulta o `siscomex-integration-service` para validar e recuperar informações de declarações aduaneiras. Cada serviço mantém a responsabilidade pelos próprios dados.
+
+O recebimento de notificações do Siscomex ocorre por webhook HTTP.
+
+### Decisão arquitetural: sem Kafka
+
+Kafka, outbox transacional e consumidores de eventos foram removidos da arquitetura.
+
+A decisão foi tomada porque a infraestrutura de mensageria introduzia complexidade operacional e abstrações que não estavam justificadas pelo entendimento atual do domínio aduaneiro.
+
+A prioridade é compreender o ciclo de vida real da DUIMP e implementar os fluxos necessários de forma explícita.
+
+Não faz parte do escopo atual reintroduzir Kafka, outbox ou comunicação assíncrona entre microsserviços sem uma necessidade funcional comprovada.
+
+### Princípios de integração
+
+1. Cada serviço é responsável pelos próprios dados e regras de negócio.
+2. A comunicação entre serviços ocorre por contratos HTTP explícitos.
+3. Nenhum serviço acessa diretamente as tabelas pertencentes a outro serviço.
+4. Integrações externas devem tratar autenticação, timeout e indisponibilidade.
+5. Operações repetidas não devem gerar efeitos de negócio duplicados.
+6. Estados internos devem representar conceitos de negócio compreendidos e documentados.
+7. Respostas simuladas não devem ser apresentadas como operações realizadas no Siscomex.
+8. Novas abstrações devem resolver problemas reais do domínio.
 
 ---
 
-## 3. Phase 1: Shipment and Customs Integration
+## 3. Fase 1: Operações de importação e declarações aduaneiras
 
-**Priority:** Critical  
-**Status:** Implemented, with additional failure-path verification pending.
+**Prioridade:** Alta  
+**Status:** Implementação inicial concluída; validações adicionais pendentes.
 
-### 3.1 Customs declaration association
+### 3.1 Associação entre remessas e declarações
 
-- [x] Implement customs declaration lookup by ID in Custom Services.
-- [x] Implement customs declaration lookup client in Shipment Service.
-- [x] Validate shipment existence before association.
-- [x] Validate customs declaration existence through HTTP.
-- [x] Persist shipment/customs declaration association.
-- [x] Enforce duplicate association protection.
-- [x] Return `201 Created` for successful association.
-- [x] Return `404 Not Found` for missing declarations.
-- [x] Return `409 Conflict` for duplicate associations.
+- [x] Implementar consulta de declaração pelo identificador interno.
+- [x] Implementar cliente HTTP no Import Management Service.
+- [x] Validar a existência da remessa antes da associação.
+- [x] Validar a existência da declaração por meio do serviço aduaneiro.
+- [x] Persistir a associação no banco de dados do serviço de importação.
+- [x] Impedir associações duplicadas.
+- [x] Retornar `201 Created` em associações bem-sucedidas.
+- [x] Retornar `404 Not Found` quando a declaração não existir.
+- [x] Retornar `409 Conflict` para associações duplicadas.
 
-### 3.2 Association retrieval
+### 3.2 Consulta de associações
 
-- [x] Implement repository query for associations by shipment.
-- [x] Implement application service for association retrieval.
-- [x] Implement response DTO for customs declaration associations.
-- [x] Include associated customs declarations in the shipment response.
-- [x] Retrieve shipment and its customs associations through a single endpoint.
+- [x] Consultar associações por remessa.
+- [x] Incluir declarações associadas na resposta da remessa.
+- [x] Recuperar remessa e associações por um único endpoint.
 
 Endpoint:
 
@@ -81,392 +96,355 @@ Endpoint:
 GET /api/shipments/{trackingNumber}
 ```
 
-The endpoint returns the shipment details together with its associated customs declarations in the `customsDeclarations` response property.
+As declarações associadas são retornadas na propriedade `customsDeclarations`.
 
-There is no separate `GET /api/shipments/{trackingNumber}/customs-declarations` endpoint in the current implementation.
+Não existe um endpoint independente para consultar as associações nesta implementação.
 
-### Remaining verification
+### Verificações pendentes
 
-- [ ] Verify missing shipment handling.
-- [ ] Verify customs service unavailable handling during association creation.
-- [ ] Verify retrieval with multiple associated declarations.
-- [ ] Verify retrieval when no declarations are associated.
-- [ ] Verify the shipment response remains consistent when customs associations are present.
+- [ ] Validar o comportamento quando a remessa não existir.
+- [ ] Validar a indisponibilidade do serviço aduaneiro durante a associação.
+- [ ] Validar consultas com múltiplas declarações.
+- [ ] Validar consultas sem declarações associadas.
+- [ ] Verificar consistência da resposta quando existem associações.
 
-**Acceptance criteria**
+**Critério de conclusão**
 
-A client can retrieve a shipment and its associated customs declarations through `GET /api/shipments/{trackingNumber}`.
-
-Customs declaration information is owned by Custom Services. Shipment Service stores association metadata and retrieves declaration information through the internal service API during association creation. No direct database access occurs between services.
+Um cliente deve conseguir consultar uma remessa e suas declarações associadas sem acesso direto ao banco de dados de outro serviço.
 
 ---
 
-## 4. Phase 2: Siscomex Credential Management
+## 4. Fase 2: Entendimento do domínio e ciclo de vida da DUIMP
 
-**Priority:** High  
-**Status:** Not started
+**Prioridade:** Crítica  
+**Status:** Em investigação.
 
-### 4.1 Credential configuration
+Esta fase precede a expansão das operações de integração.
 
-- [ ] Understand the Siscomex API credential-generation workflow.
-- [ ] Identify required credentials, certificates and profiles.
-- [ ] Define the integration configuration domain model.
-- [ ] Implement secure credential persistence.
-- [ ] Encrypt sensitive credentials at rest.
-- [ ] Prevent credentials from appearing in application logs.
-- [ ] Support credential expiration.
-- [ ] Support credential revocation.
-- [ ] Validate configuration before enabling an integration.
+A implementação deve partir do entendimento do processo aduaneiro real, e não de abstrações técnicas escolhidas antecipadamente.
 
-### 4.2 Integration ownership
+### 4.1 Levantamento do processo
 
-- [ ] Define how integrations are associated with companies.
-- [ ] Define credential ownership and access boundaries.
-- [ ] Implement integration configuration endpoints.
-- [ ] Implement integration activation and deactivation.
-- [ ] Document credential rotation procedures.
+- [ ] Estudar a documentação oficial do Portal Único Siscomex.
+- [ ] Identificar as etapas do ciclo de vida da DUIMP.
+- [ ] Identificar os atores envolvidos em cada etapa.
+- [ ] Identificar quais operações iniciam ou alteram cada etapa.
+- [ ] Identificar as condições necessárias para cada transição.
+- [ ] Identificar quais informações são fornecidas pelo importador.
+- [ ] Identificar quais informações são retornadas pelo Siscomex.
+- [ ] Identificar os eventos e notificações disponibilizados pelo sistema externo.
+- [ ] Diferenciar estados da declaração, estados de processamento e resultados de validação.
+- [ ] Documentar as operações que dependem de permissões ou condições específicas.
 
-**Acceptance criteria**
+### 4.2 Modelo de domínio
 
-An authorised operator can configure and manage a Siscomex integration without exposing sensitive credentials through APIs, logs or database queries.
+- [ ] Definir os conceitos centrais do domínio aduaneiro.
+- [ ] Definir o ciclo de vida interno da declaração.
+- [ ] Documentar transições permitidas e condições de negócio.
+- [ ] Definir a relação entre declaração, versões, itens e demais informações.
+- [ ] Definir como representar diagnósticos e pendências.
+- [ ] Definir como representar respostas e situações retornadas pelo Siscomex.
+- [ ] Identificar quais dados precisam de histórico.
+- [ ] Definir quais informações são temporárias e quais devem ser persistidas.
+- [ ] Garantir que o modelo interno não invente estados que não correspondam ao processo real.
 
----
+### 4.3 Documentação do fluxo
 
-## 5. Phase 3: Siscomex Authentication
+- [ ] Criar um diagrama do ciclo de vida da DUIMP.
+- [ ] Documentar os comandos e consultas disponíveis em cada etapa.
+- [ ] Documentar as condições e pré-requisitos das operações.
+- [ ] Documentar as respostas esperadas e os possíveis erros.
+- [ ] Documentar o comportamento das notificações recebidas.
+- [ ] Registrar decisões arquiteturais decorrentes do entendimento do domínio.
 
-**Priority:** Critical  
-**Dependency:** Phase 2  
-**Status:** Not started
+**Critério de conclusão**
 
-### 5.1 Authentication lifecycle
-
-- [ ] Document the official Siscomex authentication protocol.
-- [ ] Implement certificate-based TLS authentication where required.
-- [ ] Implement the authentication request.
-- [ ] Parse and securely manage authentication tokens.
-- [ ] Handle CSRF tokens where required by the API.
-- [ ] Track token expiration.
-- [ ] Reauthenticate when credentials or tokens expire.
-- [ ] Handle revoked or invalid credentials.
-- [ ] Avoid unnecessary concurrent authentication requests.
-
-### 5.2 Authentication resilience
-
-- [ ] Define authentication timeout policies.
-- [ ] Handle temporary authentication failures.
-- [ ] Prevent infinite authentication retry loops.
-- [ ] Log authentication failures without exposing secrets.
-- [ ] Implement authentication health checks.
-
-**Acceptance criteria**
-
-Custom Services can authenticate with the Siscomex validation environment, manage the authentication lifecycle and recover from expected authentication failures.
+A equipe deve conseguir explicar o ciclo de vida da DUIMP, suas transições, operações, dependências e notificações antes de implementar novos fluxos de negócio.
 
 ---
 
-## 6. Phase 4: Customs API Integration
+## 5. Fase 3: Gerenciamento de credenciais Siscomex
 
-**Priority:** Critical  
-**Dependency:** Phase 3  
-**Status:** Partially implemented
+**Prioridade:** Alta  
+**Dependência:** Fase 2  
+**Status:** Não iniciado.
 
-### 6.1 External API client
+### 5.1 Configuração de credenciais
 
-- [ ] Define a dedicated Siscomex integration client.
-- [ ] Centralise external API configuration.
-- [ ] Configure connection and response timeouts.
-- [ ] Standardise external HTTP error handling.
-- [ ] Preserve relevant external error codes and request identifiers.
-- [ ] Implement request correlation.
-- [ ] Avoid leaking credentials and sensitive payloads.
+- [ ] Documentar o processo oficial de geração e utilização de credenciais.
+- [ ] Identificar certificados, credenciais e perfis necessários.
+- [ ] Definir o modelo de configuração da integração.
+- [ ] Definir como as credenciais serão associadas às empresas.
+- [ ] Implementar persistência segura das credenciais, quando necessária.
+- [ ] Criptografar informações sensíveis em repouso.
+- [ ] Impedir exposição de credenciais em logs e respostas HTTP.
+- [ ] Definir políticas de expiração e revogação.
+- [ ] Validar a configuração antes de habilitar uma integração.
 
-### 6.2 Customs operations
+### 5.2 Administração da integração
 
-- [x] Implement customs declaration domain and persistence.
-- [x] Implement customs declaration lookup by ID.
-- [ ] Implement declaration consultation against the official Siscomex API.
-- [ ] Support relevant DUIMP operations.
-- [ ] Support relevant DU-E operations.
-- [ ] Implement access-key-related operations where supported by the official API.
-- [ ] Map external responses into internal domain models.
-- [ ] Validate external response data.
-- [ ] Persist external references and consultation history.
-- [ ] Handle declarations that cannot be found.
-- [ ] Handle unavailable external services.
+- [ ] Definir os limites de propriedade e acesso às credenciais.
+- [ ] Implementar operações de configuração da integração.
+- [ ] Implementar ativação e desativação.
+- [ ] Documentar procedimentos de rotação de credenciais.
+- [ ] Definir tratamento para credenciais inválidas ou expiradas.
 
-### 6.3 Webhook intake and synchronisation
+**Critério de conclusão**
 
-- [x] Implement Siscomex webhook notification persistence.
-- [x] Implement duplicate notification protection using event hashes.
-- [x] Persist incoming notifications with an initial `RECEIVED` status.
-- [x] Process notifications asynchronously.
-- [x] Mark successfully processed notifications as `PROCESSED`.
-- [x] Record failed notifications and dead-letter information.
-- [x] Support controlled replay of eligible failed notifications.
-- [ ] Validate webhook authentication and signature requirements against the official integration specification.
-- [ ] Verify behaviour against the Siscomex validation environment.
-
-**Acceptance criteria**
-
-Custom Services can receive and process customs notifications while preserving notification history and supporting recovery from processing failures. Outbound consultation and authentication remain separate unfinished capabilities.
+Um operador autorizado deve conseguir configurar e administrar uma integração Siscomex sem expor informações sensíveis por APIs, logs ou consultas ao banco de dados.
 
 ---
 
-## 7. Phase 5: Event-Driven Integration
+## 6. Fase 4: Autenticação Siscomex
 
-**Priority:** High  
-**Dependency:** Phase 1 and Phase 4  
-**Status:** Core implementation complete
+**Prioridade:** Crítica  
+**Dependência:** Fase 3  
+**Status:** Não iniciado.
 
-### 7.1 Event publishing
+### 6.1 Fluxo de autenticação
 
-- [x] Implement transactional customs outbox persistence.
-- [x] Implement outbox event claiming.
-- [x] Use PostgreSQL `FOR UPDATE SKIP LOCKED` for concurrent claim operations.
-- [x] Implement claim ownership using claim identifiers.
-- [x] Implement claim leases and expired-lease recovery.
-- [x] Publish outbox events to Kafka.
-- [x] Mark events as published after successful Kafka acknowledgement.
-- [x] Release claims after publication failures where possible.
-- [x] Stop processing the current batch after a publication failure.
-- [ ] Formalise event naming conventions.
-- [ ] Formalise event versioning.
-- [ ] Document all event payload contracts.
+- [ ] Documentar o protocolo oficial de autenticação.
+- [ ] Identificar os requisitos de autenticação por certificado.
+- [ ] Implementar a solicitação de autenticação.
+- [ ] Interpretar e armazenar tokens de forma segura.
+- [ ] Implementar tratamento de tokens CSRF, quando exigidos.
+- [ ] Controlar expiração dos tokens.
+- [ ] Implementar renovação ou nova autenticação.
+- [ ] Tratar credenciais revogadas ou inválidas.
+- [ ] Evitar solicitações concorrentes desnecessárias de autenticação.
 
-### 7.2 Shipment Service consumers
+### 6.2 Tratamento de falhas
 
-- [x] Implement customs declaration status event consumer.
-- [x] Process customs status changes in Shipment Service.
-- [x] Associate events with the correct shipment and declaration.
-- [x] Implement domain-level duplicate event detection.
-- [x] Prevent duplicate tracking events using external event identifiers.
-- [x] Verify repeated processing of the same event.
-- [ ] Define and implement out-of-order event handling.
-- [ ] Verify consumer behaviour under concurrent delivery.
+- [ ] Definir timeouts de autenticação.
+- [ ] Tratar indisponibilidade temporária.
+- [ ] Evitar ciclos infinitos de tentativas.
+- [ ] Registrar falhas sem expor segredos.
+- [ ] Disponibilizar informações de saúde da integração.
 
-### 7.3 Notification reliability
+**Critério de conclusão**
 
-- [x] Implement duplicate webhook notification protection.
-- [x] Implement notification processing status tracking.
-- [x] Implement dead-letter notification handling.
-- [x] Preserve failure reasons for investigation.
-- [x] Implement controlled notification replay.
-- [x] Verify replay eligibility and failure handling.
-
-### 7.4 Reliability verification
-
-- [x] Test outbox claim and ownership behaviour.
-- [x] Test expired lease recovery.
-- [x] Test concurrent outbox workers against PostgreSQL.
-- [x] Test publication failure and claim release.
-- [x] Test lost claim ownership.
-- [x] Test consumer idempotency.
-- [x] Run full Custom Services test suite.
-- [x] Run full Shipment Service test suite.
-- [x] Validate the end-to-end customs-to-shipment event flow.
-
-### Delivery guarantees and limitations
-
-The current outbox implementation provides **at-least-once delivery**, not exactly-once delivery.
-
-A Kafka acknowledgement can succeed while the subsequent database update fails. In that situation, the outbox event can be reclaimed and published again after its lease expires.
-
-Consequently:
-
-- Consumers must remain idempotent.
-- Duplicate message delivery is expected and must be safe.
-- Claim ownership prevents stale publishers from modifying another publisher's claim.
-- Lease expiration provides recovery when a publisher cannot release its claim.
-- Exactly-once business effects are enforced at the consumer's persistence boundary, not assumed from Kafka delivery semantics.
-
-**Acceptance criteria**
-
-Custom Services can publish customs events and Shipment Service can consume them without duplicating business operations. Recoverable publication and notification failures can be investigated and retried.
+O serviço deve conseguir autenticar-se no ambiente de validação do Siscomex, administrar o ciclo de vida da autenticação e tratar falhas esperadas.
 
 ---
 
-## 8. Phase 6: Resilience and Operational Visibility
+## 7. Fase 5: Integração com as APIs do Siscomex
 
-**Priority:** High  
-**Dependency:** Phases 3, 4 and 5  
-**Status:** Pending
+**Prioridade:** Crítica  
+**Dependência:** Fases 2 e 4  
+**Status:** Parcialmente implementado.
 
-### 8.1 Resilience
+### 7.1 Cliente HTTP externo
 
-- [ ] Define timeout policies for internal HTTP calls.
-- [ ] Implement bounded retries with backoff.
-- [ ] Prevent retries for non-recoverable errors.
-- [ ] Evaluate circuit breakers for external integrations.
-- [ ] Handle temporary Siscomex unavailability.
-- [ ] Provide a way to retry failed operations safely.
-- [ ] Ensure repeated operations remain idempotent.
-- [ ] Define operational policies for abandoned outbox events and repeatedly failing messages.
+- [ ] Consolidar o cliente de integração Siscomex.
+- [ ] Centralizar as configurações da API externa.
+- [ ] Definir timeouts de conexão e resposta.
+- [ ] Padronizar o tratamento de erros HTTP.
+- [ ] Preservar códigos de erro relevantes do sistema externo.
+- [ ] Registrar identificadores de requisição quando disponibilizados.
+- [ ] Evitar exposição de credenciais e dados sensíveis.
+- [ ] Definir estratégias de retry somente para operações seguras e recuperáveis.
 
-### 8.2 Observability
+### 7.2 Operações aduaneiras
 
-- [ ] Introduce correlation IDs across services.
-- [ ] Standardise structured logging.
-- [ ] Record external API request identifiers.
-- [ ] Record integration operation outcomes.
-- [ ] Expose integration health information.
-- [ ] Track authentication failures.
-- [ ] Track external API response times.
-- [ ] Track Kafka consumer failures and lag.
-- [ ] Track outbox backlog and publication failures.
-- [ ] Define useful operational metrics.
+- [x] Implementar o domínio de declarações aduaneiras.
+- [x] Implementar persistência de declarações.
+- [x] Implementar consulta local por identificador.
+- [x] Implementar estrutura inicial para operações DUIMP.
+- [x] Implementar endpoints de modelos DUIMP.
+- [x] Implementar estrutura de solicitação e consulta de diagnósticos.
+- [ ] Validar consultas de declarações contra a API oficial.
+- [ ] Completar as operações DUIMP identificadas na Fase 2.
+- [ ] Avaliar operações DU-E conforme o escopo do produto.
+- [ ] Mapear respostas externas para os modelos internos.
+- [ ] Validar dados retornados pelo Siscomex.
+- [ ] Persistir referências externas e histórico de consultas.
+- [ ] Tratar declarações inexistentes ou indisponíveis.
+- [ ] Validar cenários de indisponibilidade externa.
 
-### 8.3 Audit trail
+### 7.3 Notificações e sincronização
 
-- [ ] Record important customs integration operations.
-- [ ] Record operation timestamps.
-- [ ] Record the initiating system or authorised actor.
-- [ ] Record external references.
-- [ ] Preserve failure information for investigation.
-- [ ] Ensure sensitive credentials and data are excluded.
+- [x] Implementar endpoint de recebimento de notificações Siscomex.
+- [x] Validar segredo configurado para o webhook.
+- [x] Validar o tipo de notificação.
+- [x] Validar o formato JSON recebido.
+- [x] Implementar proteção contra notificações duplicadas.
+- [x] Persistir notificações recebidas.
+- [ ] Validar autenticação e requisitos de assinatura conforme a especificação oficial.
+- [ ] Confirmar o mapeamento entre notificações e estados internos.
+- [ ] Verificar o comportamento para notificações fora de ordem.
+- [ ] Validar o processamento no ambiente oficial de validação.
 
-**Acceptance criteria**
+**Critério de conclusão**
 
-An operator can identify failed integrations, understand why they failed and safely retry recoverable operations.
-
----
-
-## 9. Phase 7: Integration Testing and Delivery
-
-**Priority:** High  
-**Dependency:** All previous phases  
-**Status:** In progress
-
-### 9.1 Automated testing
-
-- [x] Test shipment and customs association behaviour.
-- [x] Test customs notification processing.
-- [x] Test dead-letter notification handling.
-- [x] Test notification replay.
-- [x] Test outbox publisher behaviour.
-- [x] Test outbox claim ownership and recovery.
-- [x] Test PostgreSQL-specific outbox SQL using Testcontainers.
-- [x] Test shipment consumer idempotency.
-- [x] Run full Custom Services test suite.
-- [x] Run full Shipment Service test suite.
-- [ ] Test external API response mapping.
-- [ ] Test authentication failures.
-- [ ] Test credential expiration.
-- [ ] Test timeout and unavailable-service scenarios.
-- [ ] Test out-of-order event handling.
-- [ ] Expand end-to-end failure and recovery verification.
-
-### 9.2 CI/CD
-
-- [ ] Configure GitHub Actions for each Spring Boot service.
-- [ ] Run Maven compilation and unit tests.
-- [ ] Run integration tests where appropriate.
-- [ ] Build Docker images.
-- [ ] Validate database migrations.
-- [ ] Ensure pull requests cannot merge with failing quality gates.
-
-### 9.3 Documentation
-
-- [ ] Document service responsibilities.
-- [ ] Document integration architecture.
-- [ ] Document API contracts.
-- [ ] Document event schemas.
-- [ ] Document authentication procedures.
-- [ ] Document failure and recovery procedures.
-- [ ] Add architecture decision records.
-- [ ] Document local development and deployment.
-
-**Acceptance criteria**
-
-The project can be built, tested and started consistently. Another developer can understand the architecture and reproduce the documented integration workflows.
+O serviço deve executar as operações previstas no domínio, receber notificações válidas e manter os dados internos consistentes com as informações fornecidas pelo Siscomex.
 
 ---
 
-## 10. First Milestone: Tuesday, 15 December 2026
+## 8. Fase 6: Comunicação entre serviços
 
-**Objective:** Complete a functional customs-to-shipment integration vertical slice.
+**Prioridade:** Alta  
+**Status:** Comunicação HTTP implementada; robustez adicional pendente.
 
-### Friday, 11 December
+A comunicação entre serviços deve permanecer explícita e baseada nas necessidades funcionais atuais.
 
-- [x] Implement customs declaration association.
-- [x] Verify successful association.
-- [x] Verify duplicate protection.
-- [x] Verify missing declaration handling.
+### 8.1 Comunicação HTTP
 
-### Saturday, 12 December
+- [x] Implementar consulta de declarações pelo serviço de importação.
+- [x] Separar a propriedade dos dados entre os serviços.
+- [x] Implementar autenticação entre serviços.
+- [ ] Documentar contratos HTTP internos.
+- [ ] Padronizar respostas de erro entre serviços.
+- [ ] Definir políticas de timeout.
+- [ ] Implementar retries limitados quando forem seguros.
+- [ ] Tratar indisponibilidade de serviços dependentes.
+- [ ] Garantir que operações repetidas não produzam efeitos duplicados.
 
-- [x] Implement association retrieval.
-- [x] Implement customs declaration lookup.
-- [ ] Verify unavailable customs service handling.
-- [ ] Review outbound customs consultation requirements.
+### 8.2 Decisões de comunicação
 
-### Sunday, 13 December
+- [x] Remover Kafka da arquitetura.
+- [x] Remover a dependência de broker no ambiente local.
+- [x] Priorizar contratos HTTP explícitos.
+- [x] Evitar abstrações de mensageria sem necessidade de domínio comprovada.
+- [ ] Documentar os limites e responsabilidades dos contratos internos.
+- [ ] Reavaliar mecanismos de comunicação somente quando os requisitos funcionais justificarem.
 
-- [x] Implement customs notification processing.
-- [x] Implement customs event publishing through the outbox.
-- [x] Implement Shipment Service event consumer.
-- [x] Verify event processing and idempotency.
-- [x] Verify outbox recovery and PostgreSQL claim behaviour.
-- [x] Verify dead-letter handling and replay.
-- [x] Run full Custom Services and Shipment Service test suites.
+**Critério de conclusão**
 
-### Monday, 14 December
-
-- [ ] Review credential and authentication requirements.
-- [ ] Improve HTTP timeout and retry behaviour.
-- [ ] Review correlation IDs and structured logs.
-- [ ] Verify integration failure scenarios.
-- [ ] Review event contracts and delivery guarantees.
-
-### Tuesday, 15 December
-
-- [ ] Run the complete Docker Compose environment.
-- [x] Validate the customs-to-shipment event flow.
-- [ ] Verify database consistency across the workflow.
-- [ ] Finalise architecture and API documentation.
-- [ ] Record remaining limitations and next milestones.
-
-**Important:** Actual Siscomex operations depend on validation-environment access, valid credentials, certificates and API permissions. A locally simulated response must never be presented as a successful real Siscomex operation.
+Os serviços devem trocar as informações necessárias sem dependência de acesso compartilhado ao banco de dados ou de infraestrutura de mensageria não justificada.
 
 ---
 
-## 11. Definition of Done
+## 9. Fase 7: Resiliência, observabilidade e auditoria
 
-A roadmap item can be marked complete when:
+**Prioridade:** Alta  
+**Status:** Pendente.
 
-1. The implementation exists in the repository.
-2. The relevant application builds successfully.
-3. The required automated tests pass.
-4. The behaviour has been verified.
-5. Error scenarios have been considered.
-6. API or event contracts are documented where applicable.
-7. No credentials or sensitive information are exposed.
-8. The implementation respects service ownership boundaries.
+### 9.1 Resiliência
 
-## 12. Development Rules
+- [ ] Definir timeouts para chamadas HTTP internas.
+- [ ] Definir timeouts para chamadas externas.
+- [ ] Implementar retries limitados com backoff onde apropriado.
+- [ ] Evitar retries para erros não recuperáveis.
+- [ ] Avaliar circuit breakers para integrações externas.
+- [ ] Tratar indisponibilidade temporária do Siscomex.
+- [ ] Definir recuperação segura de operações com falha.
+- [ ] Garantir idempotência nas operações que podem ser repetidas.
+- [ ] Definir comportamento para operações interrompidas.
 
-- Prefer completing vertical slices over starting multiple unfinished features.
-- Inspect the existing codebase before introducing new abstractions.
-- Avoid creating additional microservices without a clear business or architectural reason.
-- Keep business rules in the appropriate application/domain layers.
-- Keep external API details behind integration adapters.
-- Prefer explicit contracts between services.
-- Use database constraints to enforce data integrity.
-- Never assume an external API operation succeeded without verifying its response.
-- Update this roadmap as implementation progresses.
-- Record significant architectural decisions in ADRs.
+### 9.2 Observabilidade
+
+- [ ] Introduzir correlation IDs entre serviços.
+- [ ] Padronizar logs estruturados.
+- [ ] Registrar identificadores de requisições externas.
+- [ ] Registrar resultados das operações de integração.
+- [ ] Expor informações de saúde das integrações.
+- [ ] Monitorar falhas de autenticação.
+- [ ] Monitorar tempos de resposta das APIs externas.
+- [ ] Definir métricas operacionais relevantes.
+
+### 9.3 Auditoria
+
+- [ ] Registrar operações aduaneiras relevantes.
+- [ ] Registrar datas e horários das operações.
+- [ ] Registrar o sistema ou usuário responsável pela operação.
+- [ ] Preservar referências externas.
+- [ ] Preservar informações necessárias para investigação de falhas.
+- [ ] Excluir credenciais e informações sensíveis dos registros.
+
+**Critério de conclusão**
+
+Um operador deve conseguir identificar uma integração com falha, compreender sua causa e determinar se a operação pode ser executada novamente com segurança.
 
 ---
 
-## 13. Progress Tracking
+## 10. Fase 8: Testes e entrega
 
-| Phase | Status |
+**Prioridade:** Alta  
+**Status:** Em andamento.
+
+### 10.1 Testes automatizados
+
+- [x] Testar associação entre remessas e declarações.
+- [x] Testar processamento de notificações.
+- [x] Testar proteção contra notificações duplicadas.
+- [x] Executar a suíte de testes do Import Management Service.
+- [x] Executar a suíte de testes do Siscomex Integration Service.
+- [ ] Testar mapeamento de respostas externas.
+- [ ] Testar falhas de autenticação.
+- [ ] Testar expiração de credenciais.
+- [ ] Testar timeout e indisponibilidade de serviços.
+- [ ] Testar notificações fora de ordem.
+- [ ] Expandir testes de integração ponta a ponta.
+- [ ] Validar os fluxos reais no ambiente de validação.
+
+### 10.2 Integração contínua e segurança
+
+- [x] Configurar GitHub Actions para integração contínua.
+- [x] Executar compilação e testes Maven.
+- [x] Implementar análise estática com CodeQL.
+- [x] Implementar revisão automatizada de dependências.
+- [x] Configurar atualizações de dependências com Dependabot.
+- [x] Validar os workflows existentes.
+
+### 10.3 Documentação
+
+- [x] Documentar responsabilidades dos serviços.
+- [x] Documentar a arquitetura de integração.
+- [ ] Documentar contratos das APIs.
+- [ ] Documentar o ciclo de vida da DUIMP.
+- [ ] Documentar autenticação Siscomex.
+- [ ] Documentar tratamento e recuperação de falhas.
+- [ ] Registrar decisões arquiteturais relevantes.
+- [ ] Documentar procedimentos de desenvolvimento local.
+
+**Critério de conclusão**
+
+Outro desenvolvedor deve conseguir compilar, testar e executar a plataforma, compreender os limites entre os serviços e reproduzir os fluxos de integração documentados.
+
+---
+
+## 11. Regras de desenvolvimento
+
+- Priorizar fluxos verticais completos em vez de iniciar várias funcionalidades incompletas.
+- Compreender o domínio antes de introduzir novas abstrações.
+- Consultar o código existente antes de adicionar componentes.
+- Evitar microsserviços adicionais sem justificativa funcional.
+- Manter regras de negócio nas camadas apropriadas.
+- Isolar detalhes de APIs externas nos adaptadores de integração.
+- Preferir contratos HTTP explícitos entre serviços.
+- Utilizar restrições do banco de dados para proteger a integridade dos dados.
+- Não assumir que uma operação externa foi concluída sem verificar sua resposta.
+- Não confundir estados internos com estados oficiais do Siscomex.
+- Não introduzir infraestrutura de mensageria sem uma necessidade concreta.
+- Atualizar este roadmap conforme a implementação evoluir.
+- Registrar decisões arquiteturais significativas.
+
+## 12. Definição de concluído
+
+Uma tarefa só pode ser marcada como concluída quando:
+
+1. A implementação existe no repositório.
+2. A aplicação compila.
+3. Os testes relevantes passam.
+4. O comportamento foi verificado.
+5. Os cenários de erro foram considerados.
+6. Os contratos HTTP estão documentados quando aplicável.
+7. Nenhuma credencial ou informação sensível é exposta.
+8. Os limites de responsabilidade dos serviços são respeitados.
+9. A implementação corresponde ao comportamento esperado do domínio.
+
+## 13. Acompanhamento do progresso
+
+| Área | Status |
 |---|---|
-| Shipment and Customs Integration | Implemented, verification pending |
-| Credential Management | Not started |
-| Siscomex Authentication | Not started |
-| Customs API Integration | Partially implemented |
-| Event-Driven Integration | Core implementation complete |
-| Resilience and Observability | Pending |
-| Testing and Delivery | In progress |
+| Integração entre remessas e declarações | Implementada, verificações pendentes |
+| Entendimento do ciclo de vida DUIMP | Em investigação |
+| Gerenciamento de credenciais | Não iniciado |
+| Autenticação Siscomex | Não iniciado |
+| Integração com APIs aduaneiras | Parcialmente implementada |
+| Recebimento de notificações | Implementação inicial concluída |
+| Comunicação HTTP entre serviços | Implementada, robustez pendente |
+| Resiliência e observabilidade | Pendente |
+| Testes e entrega | Em andamento |
 
-**Long-term objective:** Deliver a demonstrable logistics platform with reliable internal services and a secure, resilient integration with Brazil's customs infrastructure.
+**Objetivo de longo prazo:** entregar uma plataforma de logística capaz de gerenciar operações de importação e integrar-se de forma segura e confiável à infraestrutura aduaneira brasileira.

@@ -1,54 +1,59 @@
 # Discovery Server
 
-The Discovery Server provides service registration and discovery for the Logistics Platform using Netflix Eureka.
+O Discovery Server fornece registro e descoberta de serviços para a Logistics Platform utilizando o Netflix Eureka.
 
-It acts as the central service registry, allowing independently deployed Spring Boot applications to register themselves and discover other services without relying on hardcoded network locations.
+Ele funciona como um registro centralizado, permitindo que aplicações Spring Boot independentes registrem suas instâncias e descubram outros serviços sem depender de endereços de rede fixos.
 
-## Responsibilities
+## Responsabilidades
 
-- Provide a central service registry.
-- Accept service registration from application instances.
-- Maintain registered service-instance information.
-- Allow services to discover other registered services.
-- Support service-to-service communication through logical service identifiers.
-- Provide a foundation for dynamic routing through the API Gateway.
+- Disponibilizar um registro centralizado de serviços.
+- Receber registros das instâncias das aplicações.
+- Manter informações sobre as instâncias registradas.
+- Permitir que os serviços descubram outras instâncias registradas.
+- Dar suporte à comunicação entre serviços por meio de identificadores lógicos.
+- Permitir o roteamento dinâmico pelo API Gateway.
 
-## Architecture
+## Arquitetura
 
 ```text
-                  Discovery Server
-                   Netflix Eureka
-                    localhost:8761
-                          |
-              +-----------+-----------+
-              |           |           |
-              v           v           v
-         API Gateway  Shipment     Custom Services
-                      Service
+                   Discovery Server
+                    Netflix Eureka
+                     localhost:8761
+                           |
+               +-----------+-----------+
+               |           |           |
+               v           v           v
+          API Gateway  Import       Siscomex
+                       Management   Integration
+                       Service      Service
 ```
 
-Applications register with Eureka using their configured service identity and network location.
+As aplicações clientes registram suas instâncias no Eureka utilizando a identidade do serviço e seu endereço de rede.
 
-The API Gateway uses service discovery to resolve registered service instances when routing requests.
+O API Gateway utiliza a descoberta de serviços para localizar as instâncias registradas ao encaminhar requisições.
 
-## Technology Stack
+## Stack tecnológica
 
-| Technology | Purpose |
+| Tecnologia | Finalidade |
 |---|---|
-| Java 25 | Application runtime |
-| Spring Boot 4.2.0 | Application framework |
-| Spring Cloud 2026.0.0 | Cloud integration |
-| Netflix Eureka Server | Service registry |
-| Spring Boot Actuator | Application health endpoints |
-| Maven | Build and dependency management |
-| Docker | Containerisation |
-| Docker Compose | Local infrastructure orchestration |
+| Java 25 | Runtime da aplicação |
+| Spring Boot 4.2.0 | Framework da aplicação |
+| Spring Cloud 2026.0.0 | Integração com serviços cloud |
+| Netflix Eureka Server | Registro e descoberta de serviços |
+| Spring Boot Actuator | Endpoints de saúde da aplicação |
+| Maven | Build e gerenciamento de dependências |
+| Docker | Containerização |
+| Docker Compose | Orquestração da infraestrutura local |
 
-## Configuration
+## Configuração
 
-The application configuration is located at:
+A configuração da aplicação está localizada em:
 
-`src/main/resources/application.properties`
+```text
+src/main/resources/application.properties
+```
+
+Configuração atual:
 
 ```properties
 spring.application.name=discovery-server
@@ -59,121 +64,127 @@ eureka.client.register-with-eureka=false
 eureka.client.fetch-registry=false
 ```
 
-### Configuration explanation
+### Propriedades
 
-| Property | Description |
+| Propriedade | Descrição |
 |---|---|
-| `spring.application.name` | Application identity |
-| `server.port` | HTTP port exposed by the registry |
-| `eureka.client.register-with-eureka=false` | Prevents the registry from registering itself as a client |
-| `eureka.client.fetch-registry=false` | Prevents the registry from fetching another registry's service list |
+| `spring.application.name` | Identificador da aplicação |
+| `server.port` | Porta HTTP do registro |
+| `eureka.client.register-with-eureka=false` | Impede que o servidor registre a si próprio como cliente |
+| `eureka.client.fetch-registry=false` | Impede que o servidor busque a lista de serviços de outro registro |
 
-The server operates as the registry rather than as an ordinary Eureka client.
+O Discovery Server atua como registro, e não como um cliente Eureka convencional.
 
-Client applications configure the registry URL through their own application configuration or environment variables.
+As aplicações clientes configuram a URL do registro em suas próprias configurações ou por meio de variáveis de ambiente.
 
 ## Eureka Dashboard
 
-Once the service is running, the Eureka dashboard is available at:
+Após iniciar o serviço, o dashboard do Eureka estará disponível em:
 
 [http://localhost:8761](http://localhost:8761)
 
-The dashboard provides visibility into registered application instances, their status and available instance information.
+O dashboard permite visualizar as instâncias registradas, seus estados e as informações disponíveis sobre cada instância.
 
-The registry also exposes its health endpoint through Spring Boot Actuator:
+O registro também disponibiliza seu endpoint de saúde pelo Spring Boot Actuator:
 
-```text
+```http
 GET http://localhost:8761/actuator/health
 ```
 
-Example:
+Exemplo:
 
 ```bash
 curl -i http://localhost:8761/actuator/health
 ```
 
-## Running Locally
+## Executando localmente
 
-### Using Docker Compose
+### Docker Compose
 
-From the repository root:
+A partir da raiz do repositório:
 
 ```bash
 docker compose -f compose.yml up -d --build discovery-server
 ```
 
-Check the container:
+Verifique o container:
 
 ```bash
 docker compose -f compose.yml ps discovery-server
 ```
 
-Inspect application logs:
+Consulte os logs:
 
 ```bash
 docker compose -f compose.yml logs -f discovery-server
 ```
 
-The service is exposed on:
+O serviço fica disponível em:
 
 ```text
 http://localhost:8761
 ```
 
-### Running with Maven
+### Maven
 
-From the repository root:
+A partir da raiz do repositório:
 
 ```bash
 cd discovery-server
 ./mvnw spring-boot:run
 ```
 
-Build the application:
+Para compilar a aplicação:
 
 ```bash
 ./mvnw clean package
 ```
 
-Build without running tests:
+Para compilar sem executar os testes:
 
 ```bash
 ./mvnw clean package -DskipTests
 ```
 
-## Integration with Other Services
+## Integração com outros serviços
 
-Client applications must configure Eureka to use the Discovery Server.
+As aplicações clientes precisam configurar o Eureka para utilizar o Discovery Server.
 
-Example:
+Exemplo:
 
 ```properties
 eureka.client.service-url.defaultZone=${EUREKA_URL:http://localhost:8761/eureka/}
 ```
 
-In Docker Compose, the internal registry address is:
+No Docker Compose, o endereço interno do registro é:
 
 ```text
 http://discovery-server:8761/eureka/
 ```
 
-### Service registration
+### Registro de serviços
 
-When a client application starts, it registers its application instance with Eureka.
+Quando uma aplicação cliente é iniciada, ela registra sua instância no Eureka.
 
-The registration contains information used by other services to locate the instance, including its service identity and network address.
+O registro contém informações necessárias para que outros serviços localizem a instância, incluindo sua identidade e endereço de rede.
 
-### Service discovery
+### Descoberta de serviços
 
-Applications can resolve registered services through their logical service identifiers rather than maintaining static host and port configurations.
+As aplicações podem localizar serviços por meio de identificadores lógicos, sem precisar manter endereços estáticos de hosts e portas.
 
-For example, the API Gateway can route shipment requests to the registered `import-management-service` application.
+Por exemplo, o API Gateway pode encaminhar requisições de remessas para as instâncias registradas de:
 
-This allows service instances to change their network locations without requiring consumers to maintain hardcoded addresses.
+```text
+import-management-service
+```
 
-## Docker Compose Integration
+Isso permite alterar os endereços de rede das instâncias sem exigir que os consumidores atualizem suas configurações de destino.
 
-The root `compose.yml` defines the Discovery Server container.
+## Integração com Docker Compose
+
+O arquivo `compose.yml`, na raiz do projeto, define o container do Discovery Server.
+
+Configuração atual:
 
 ```yaml
 discovery-server:
@@ -186,67 +197,65 @@ discovery-server:
   ports:
     - "8761:8761"
   healthcheck:
-    test:
-      - CMD-SHELL
-      - curl -fsS http://localhost:8761/actuator/health || exit 1
+    test: ["CMD-SHELL", "curl -fsS http://localhost:8761/actuator/health || exit 1"]
     interval: 10s
     timeout: 5s
     retries: 15
     start_period: 30s
 ```
 
-Dependent services use the Compose service name to communicate with the registry.
+Os serviços dependentes utilizam o nome do serviço no Compose para se comunicar com o registro.
 
-The API Gateway and other services should start after the Discovery Server is healthy.
+O API Gateway e os demais serviços clientes possuem dependências configuradas para aguardar o estado saudável do Discovery Server durante a inicialização local.
 
-## Development Guidelines
+## Diretrizes de desenvolvimento
 
-- Keep the Discovery Server focused on service registration and discovery.
-- Do not place business logic in the registry.
-- Do not use hardcoded container IP addresses for service discovery.
-- Configure client applications through environment variables or centralised configuration.
-- Keep registry configuration separate from individual service configuration.
-- Ensure dependent services wait for registry availability during local startup.
-- Monitor registry health and application registration status.
-- Avoid exposing the registry publicly without appropriate network and security controls.
+- Mantenha o Discovery Server focado no registro e na descoberta de serviços.
+- Não implemente regras de negócio no registro.
+- Não utilize endereços IP fixos dos containers para descoberta de serviços.
+- Configure as aplicações clientes por meio de variáveis de ambiente ou configuração centralizada.
+- Mantenha a configuração do registro separada das configurações individuais dos serviços.
+- Garanta que os serviços dependentes aguardem a disponibilidade do registro durante a inicialização local.
+- Monitore a saúde do registro e o estado das instâncias registradas.
+- Evite expor publicamente o registro sem controles adequados de rede e segurança.
 
-## Operational Considerations
+## Considerações operacionais
 
-The current implementation is intended for local development and integration testing.
+A implementação atual é destinada ao desenvolvimento local e aos testes de integração.
 
-Before production deployment, evaluate:
+Antes de utilizar em produção, avalie:
 
-- Authentication and access restrictions for the Eureka dashboard and registry endpoints.
-- TLS for registry communication.
-- Network isolation and firewall rules.
-- High availability and registry failure behaviour.
-- Instance lease renewal and expiration settings.
-- Health-check and readiness policies.
-- Monitoring and alerting.
-- Deployment topology and network configuration.
+- Autenticação e controle de acesso ao dashboard e aos endpoints do Eureka.
+- TLS para a comunicação com o registro.
+- Isolamento de rede e regras de firewall.
+- Alta disponibilidade e comportamento em caso de falha do registro.
+- Configurações de renovação e expiração dos leases das instâncias.
+- Políticas de health check e readiness.
+- Monitoramento e alertas.
+- Topologia de implantação e configuração de rede.
 
-A single Discovery Server instance is a single point of failure. Production availability requirements should determine whether a replicated Eureka deployment is necessary.
+Uma única instância do Discovery Server representa um ponto único de falha. Os requisitos de disponibilidade de produção devem determinar se uma implantação replicada do Eureka é necessária.
 
-## Project Status
+## Status do projeto
 
-The Discovery Server is implemented and integrated into the local Docker Compose environment.
+O Discovery Server está implementado e integrado ao ambiente local do Docker Compose.
 
-Current capabilities:
+Capacidades atuais:
 
-- [x] Spring Boot application.
-- [x] Netflix Eureka Server configuration.
-- [x] Dedicated application port (`8761`).
-- [x] Standalone registry configuration.
-- [x] Docker image build integration.
-- [x] Docker Compose service definition.
-- [x] Actuator health endpoint.
-- [x] Integration with the platform's service-discovery infrastructure.
+- [x] Aplicação Spring Boot.
+- [x] Configuração do Netflix Eureka Server.
+- [x] Porta dedicada (`8761`).
+- [x] Configuração como registro independente.
+- [x] Integração com o processo de build da imagem Docker.
+- [x] Definição do serviço no Docker Compose.
+- [x] Endpoint de saúde do Actuator.
+- [x] Integração com a infraestrutura de descoberta de serviços da plataforma.
 
-Further production hardening and high-availability configuration remain future work.
+O endurecimento da configuração para produção e a implementação de alta disponibilidade permanecem como trabalhos futuros.
 
-## Related Documentation
+## Documentação relacionada
 
 - [Logistics Platform](../README.md)
-- [Integration Roadmap](../docs/roadmap/integrations.md)
+- [Roadmap de Integrações](../docs/roadmap/integrations.md)
 - [Netflix Eureka](https://github.com/Netflix/eureka)
 - [Spring Cloud Netflix](https://docs.spring.io/spring-cloud-netflix/reference/)
