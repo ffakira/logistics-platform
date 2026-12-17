@@ -1,189 +1,189 @@
-
-
 # Logistics Platform
 
-A distributed logistics platform built with Java and Spring Boot. The platform explores shipment lifecycle management, customs operations, integration with Brazil's Siscomex Portal Único, and reliable asynchronous communication between independently deployable services.
+Plataforma de logística e integração aduaneira desenvolvida com Java e Spring Boot. O projeto explora o gerenciamento de operações de importação, o ciclo de vida de declarações aduaneiras e a integração com o Portal Único Siscomex.
 
-The architecture uses explicit service boundaries, domain-driven business rules, relational persistence, service discovery, centralised configuration, OAuth2 authentication and event-driven integration.
+A arquitetura é organizada em serviços com responsabilidades explícitas, regras de negócio isoladas, persistência relacional e comunicação HTTP entre serviços. A infraestrutura utiliza Spring Cloud, descoberta de serviços, configuração centralizada e autenticação baseada em OAuth2 e JWT.
 
-## Architecture
+## Arquitetura
 
-### Services and infrastructure
+### Serviços e infraestrutura
 
-| Component | Responsibility |
+| Componente | Responsabilidade |
 |---|---|
-| `api-gateway` | External HTTP entry point, request routing and JWT validation |
-| `import-management-service` | Shipment registration, lifecycle rules, tracking history and customs associations |
-| `siscomex-integration-service` | Customs declarations, Siscomex integration, notification processing and customs events |
-| `discovery-server` | Service registration and discovery using Netflix Eureka |
-| `config-server` | Centralised application configuration using Spring Cloud Config |
-| `keycloak` | Identity and access management, OAuth2 and JWT issuance |
-| `postgres` | Application relational persistence |
-| `keycloak-postgres` | Keycloak's dedicated relational persistence |
-| `kafka` | Asynchronous inter-service messaging |
+| `api-gateway` | Ponto de entrada HTTP, roteamento e validação de JWT |
+| `import-management-service` | Gerenciamento de operações de importação, itens, validações e associação com declarações aduaneiras |
+| `siscomex-integration-service` | Integração com o Siscomex, gerenciamento local de declarações, operações DUIMP e recebimento de notificações |
+| `discovery-server` | Registro e descoberta de serviços utilizando Netflix Eureka |
+| `config-server` | Distribuição centralizada de configurações com Spring Cloud Config |
+| `keycloak` | Gerenciamento de identidade, autenticação e emissão de tokens |
+| `postgres` | Persistência dos dados da aplicação |
+| `keycloak-postgres` | Persistência dedicada ao Keycloak |
 
-### High-level architecture
+### Visão geral
 
 ```mermaid
 flowchart TB
-    Client[API Client]
+    Client[Cliente HTTP]
 
-    subgraph Edge["API and Identity"]
+    subgraph Edge["Camada de entrada e identidade"]
         Gateway[API Gateway]
         Keycloak[Keycloak]
     end
 
-    subgraph Services["Business Services"]
-        Shipment[Shipment Service]
-        Customs[Custom Services]
+    subgraph Business["Serviços de negócio"]
+        Import[Import Management Service]
+        Siscomex[Siscomex Integration Service]
     end
 
-    subgraph Infrastructure["Infrastructure"]
+    subgraph Infrastructure["Infraestrutura"]
         Eureka[Discovery Server]
         Config[Config Server]
-        Kafka[(Apache Kafka)]
         DB[(PostgreSQL)]
         KeyDB[(Keycloak PostgreSQL)]
     end
 
-    Siscomex[Siscomex Portal Único]
+    Portal[Siscomex Portal Único]
 
     Client --> Gateway
-    Client -. authentication .-> Keycloak
-    Gateway -. JWT validation .-> Keycloak
+    Client -. Autenticação .-> Keycloak
+    Gateway -. Validação JWT .-> Keycloak
 
-    Gateway -->|Shipment APIs| Shipment
-    Gateway -->|Customs APIs and webhooks| Customs
+    Gateway --> Import
+    Gateway --> Siscomex
 
-    Shipment -->|Declaration lookup| Customs
-    Customs -->|External customs operations| Siscomex
+    Import -->|Consulta HTTP de declaração| Siscomex
+    Siscomex -->|API externa| Portal
+    Portal -->|Webhook de notificação| Siscomex
 
-    Shipment --> DB
-    Customs --> DB
+    Import --> DB
+    Siscomex --> DB
     Keycloak --> KeyDB
 
-    Customs -->|Outbox publisher| Kafka
-    Kafka -->|Customs status events| Shipment
+    Gateway -. Descoberta .-> Eureka
+    Import -. Registro .-> Eureka
+    Siscomex -. Registro .-> Eureka
 
-    Gateway -. service discovery .-> Eureka
-    Shipment -. service registration .-> Eureka
-    Customs -. service registration .-> Eureka
-
-    Gateway -. configuration .-> Config
-    Shipment -. configuration .-> Config
-    Customs -. configuration .-> Config
+    Gateway -. Configuração .-> Config
+    Import -. Configuração .-> Config
+    Siscomex -. Configuração .-> Config
 ```
 
-The services are independently deployable and own their respective application responsibilities.
+Os serviços de negócio são implantáveis independentemente e mantêm suas próprias responsabilidades.
 
-Although the business services currently use a shared PostgreSQL instance, they maintain separate database schemas and persistence boundaries. No service should access another service's tables directly.
+Atualmente, ambos utilizam a mesma instância PostgreSQL, mas possuem limites de persistência distintos. O `import-management-service` administra os dados de importação, enquanto o `siscomex-integration-service` administra os dados aduaneiros no schema `customs`.
 
-### Service boundaries
+Um serviço não deve consultar ou modificar diretamente as tabelas pertencentes a outro serviço. A comunicação entre eles ocorre por meio de APIs HTTP.
 
-**Shipment Service**
+### Limites de responsabilidade
 
-Owns shipment information, package details, sender and recipient addresses, shipment lifecycle rules, customs declaration associations and tracking history.
+**Import Management Service**
 
-**Custom Services**
+Responsável pelas operações de importação, itens, estados das operações, validações, informações de remessa e associação entre operações e declarações aduaneiras.
 
-Owns customs declaration data, Siscomex integration, webhook notification processing, customs event publishing and customs-related persistence.
+**Siscomex Integration Service**
+
+Responsável pela integração com o Portal Único Siscomex, operações relacionadas à DUIMP, modelos e diagnósticos, consultas externas, registro local de declarações e recebimento de notificações.
 
 **API Gateway**
 
-Provides the external HTTP entry point. Routes are resolved through Eureka and Spring Cloud LoadBalancer. The gateway also validates JWTs issued by Keycloak.
+Centraliza o acesso HTTP externo, encaminha as requisições para os serviços registrados no Eureka e valida os tokens JWT emitidos pelo Keycloak.
 
-**Infrastructure Services**
+**Serviços de infraestrutura**
 
-Eureka, Config Server and Keycloak provide common infrastructure capabilities without owning logistics business data.
+Eureka, Config Server e Keycloak fornecem capacidades compartilhadas sem assumir responsabilidades do domínio de negócio.
 
-## Technology Stack
+## Stack tecnológica
 
-| Area | Technology |
+| Área | Tecnologia |
 |---|---|
-| Language | Java 25 |
-| Application framework | Spring Boot 4.2.0 |
-| Distributed systems | Spring Cloud 2026.0.0 |
+| Linguagem | Java 25 |
+| Framework | Spring Boot 4.2.0 |
+| Sistemas distribuídos | Spring Cloud 2026.0.0 |
 | API Gateway | Spring Cloud Gateway WebFlux |
-| Service discovery | Netflix Eureka |
-| Configuration | Spring Cloud Config |
-| Identity and access management | Keycloak 26.7.5 |
-| Authentication | OAuth2, JWT and client credentials |
-| HTTP APIs | Spring MVC and WebFlux |
-| Persistence | Spring Data JPA and Hibernate |
-| Database | PostgreSQL 18 |
-| Schema migrations | Flyway |
-| Messaging | Apache Kafka 4.1.1 |
-| Kafka authentication | SASL/SCRAM-SHA-512 |
-| Validation | Jakarta Validation |
+| Descoberta de serviços | Netflix Eureka |
+| Configuração centralizada | Spring Cloud Config |
+| Identidade e acesso | Keycloak 26.7.5 |
+| Autenticação | OAuth2 e JWT |
+| APIs HTTP | Spring MVC e WebFlux |
+| Persistência | Spring Data JPA e Hibernate |
+| Banco de dados | PostgreSQL 18 |
+| Migrações | Flyway |
+| Validação | Jakarta Validation |
 | Build | Maven |
-| Containerisation | Docker |
-| Local orchestration | Docker Compose |
-| Monitoring | Spring Boot Actuator |
-| Testing | JUnit, Mockito, Spring Test, Testcontainers |
+| Contêineres | Docker |
+| Orquestração local | Docker Compose |
+| Monitoramento | Spring Boot Actuator |
+| Testes | JUnit, Mockito, Spring Test e Testcontainers |
+| Automação | GitHub Actions, CodeQL e Dependabot |
 
-## Repository Structure
+## Estrutura do repositório
 
 ```text
 logistics-platform/
 ├── api-gateway/
 ├── config-repo/
 ├── config-server/
-├── siscomex-integration-service/
 ├── discovery-server/
 ├── import-management-service/
+├── siscomex-integration-service/
 ├── keycloak/
 │   └── realm-import/
-├── secrets/
 ├── docs/
 │   ├── persistence.md
 │   └── roadmap/
 │       └── integrations.md
+├── .github/
+│   ├── dependabot.yml
+│   └── workflows/
+│       ├── ci.yml
+│       └── security.yml
+├── .env.example
 ├── Dockerfile
 ├── compose.yml
+├── pom.xml
 └── README.md
 ```
 
-Each application has its own Maven project and can be built independently.
+Cada aplicação Spring Boot possui seu próprio projeto Maven. O `pom.xml` da raiz organiza os módulos e centraliza as versões compartilhadas.
 
-The root Dockerfile is shared by the Java applications. Docker Compose coordinates application containers and supporting infrastructure.
+O Dockerfile da raiz é reutilizado na construção das aplicações Java.
 
-## API Access
+## Acesso às APIs
 
-The API Gateway is the external HTTP entry point and listens on port `8080`.
+O API Gateway é o ponto de entrada HTTP externo e utiliza a porta `8080`.
 
-| Component | Local address | Exposure |
+| Componente | Endereço local | Exposição |
 |---|---|---|
 | API Gateway | `http://localhost:8080` | Host |
-| Keycloak | `http://localhost:8180` | Host, bound to loopback |
+| Keycloak | `http://localhost:8180` | Host, limitado ao loopback |
 | Discovery Server | `http://localhost:8761` | Host |
 | Config Server | `http://localhost:8888` | Host |
 | PostgreSQL | `localhost:5432` | Host |
-| Kafka | `localhost:29092` | Host, bound to loopback |
-| Shipment Service | `import-management-service:8081` | Internal Compose network |
-| Custom Services | `siscomex-integration-service:8082` | Internal Compose network |
-| Keycloak PostgreSQL | `keycloak-postgres:5432` | Internal Compose network |
-| Kafka internal listener | `kafka:9092` | Internal Compose network |
+| Import Management Service | `import-management-service:8081` | Rede interna do Compose |
+| Siscomex Integration Service | `siscomex-integration-service:8082` | Rede interna do Compose |
+| Keycloak PostgreSQL | `keycloak-postgres:5432` | Rede interna do Compose |
 
-Shipment Service and Custom Services do not publish their HTTP ports to the host in the current Compose configuration. External API requests should go through the API Gateway.
+Os serviços de negócio não publicam suas portas HTTP diretamente no host quando executados pelo Docker Compose. O acesso externo deve passar pelo API Gateway.
 
-### Configured gateway routes
+As portas `8081` e `8082` podem ser utilizadas diretamente quando os respectivos serviços forem executados localmente fora dos contêineres.
 
-Routes are maintained in `config-repo/api-gateway.properties`.
+### Rotas do API Gateway
 
-| Route | Destination | Purpose |
+As rotas são definidas em `config-repo/api-gateway.properties`.
+
+| Rota | Serviço de destino | Finalidade |
 |---|---|---|
-| `/api/shipments/**` | `lb://import-management-service` | Shipment operations |
-| `/api/webhooks/siscomex/**` | `lb://siscomex-integration-service` | Siscomex webhook intake |
-| `/api/customs-declarations/**` | `lb://siscomex-integration-service` | Customs declaration operations |
-| `/api/admin/**` | `lb://siscomex-integration-service` | Administrative operations |
+| `/api/shipments/**` | `import-management-service` | Operações de remessa |
+| `/api/webhooks/siscomex/**` | `siscomex-integration-service` | Recebimento de notificações Siscomex |
+| `/api/customs-declarations/**` | `siscomex-integration-service` | Operações de declarações aduaneiras |
+| `/api/admin/**` | `siscomex-integration-service` | Operações administrativas |
+| `/api/siscomex/catp/**` | `siscomex-integration-service` | Integração com o Catálogo de Produtos (CATP) |
 
-The `lb://` scheme delegates service resolution to Spring Cloud LoadBalancer using Eureka.
+O prefixo `lb://` utiliza o Spring Cloud LoadBalancer para resolver o serviço por meio do Eureka.
 
-The backend services remain responsible for endpoint-level validation and business rules.
+### Exemplos de requisições
 
-### Example requests
-
-Register a shipment:
+Criar uma remessa:
 
 ```http
 POST http://localhost:8080/api/shipments
@@ -191,14 +191,14 @@ Content-Type: application/json
 Authorization: Bearer <access-token>
 ```
 
-Retrieve a shipment:
+Consultar uma remessa:
 
 ```http
 GET http://localhost:8080/api/shipments/{trackingNumber}
 Authorization: Bearer <access-token>
 ```
 
-Associate a customs declaration:
+Associar uma declaração aduaneira:
 
 ```http
 POST http://localhost:8080/api/shipments/{trackingNumber}/customs-declarations
@@ -206,212 +206,200 @@ Content-Type: application/json
 Authorization: Bearer <access-token>
 ```
 
-Retrieve a customs declaration:
+Consultar uma declaração cadastrada:
 
 ```http
 GET http://localhost:8080/api/customs-declarations/{id}
 Authorization: Bearer <access-token>
 ```
 
-Actual endpoint request contracts are documented in the individual service documentation.
+Os contratos de requisição e resposta devem ser consultados na documentação de cada serviço.
 
-## Security
+## Integração com o Siscomex
 
-Keycloak provides identity and access management for the platform.
+O `siscomex-integration-service` concentra a comunicação com o Portal Único Siscomex e mantém a representação local das declarações aduaneiras.
 
-The local environment imports a realm configuration from:
+A integração contempla operações relacionadas à DUIMP, incluindo consulta de informações, modelos, diagnósticos, registro e retificação, conforme as capacidades implementadas nos adaptadores e clientes de integração.
+
+### Declarações aduaneiras
+
+O serviço mantém um registro local de declarações com identificador interno, tipo, número, situação e datas de criação e atualização.
+
+As situações atualmente definidas no modelo de domínio são:
+
+| Situação | Descrição |
+|---|---|
+| `REGISTERED` | Declaração registrada localmente |
+| `PROCESSING` | Em processamento |
+| `UNDER_REVIEW` | Em análise |
+| `CLEARED` | Liberada |
+| `REJECTED` | Rejeitada |
+| `CANCELLED` | Cancelada |
+
+O domínio controla as transições permitidas entre essas situações e impede alterações inválidas.
+
+Essas situações representam o modelo interno da aplicação. Não devem ser interpretadas como uma reprodução completa ou definitiva de todas as situações e etapas oficiais do ciclo de vida da DUIMP no Siscomex.
+
+### Notificações do Siscomex
+
+O serviço disponibiliza um endpoint para receber notificações de alteração de situação da DUIMP:
+
+```http
+POST /api/webhooks/siscomex/duimp
+```
+
+A requisição utiliza os seguintes cabeçalhos:
+
+| Cabeçalho | Finalidade |
+|---|---|
+| `event-type` | Identifica o tipo de evento recebido |
+| `secret` | Valida o segredo configurado para o webhook |
+| `Content-Type` | Tipo do corpo JSON |
+
+O tipo de evento atualmente aceito é:
+
+```text
+dimp-situacao-import
+```
+
+O processamento implementado:
+
+1. Verifica se o segredo do webhook está configurado.
+2. Compara o segredo recebido com o valor configurado.
+3. Valida o tipo de evento.
+4. Verifica se o corpo contém um objeto JSON válido.
+5. Calcula um hash SHA-256 para identificar notificações duplicadas.
+6. Persiste a notificação recebida.
+7. Processa a notificação e tenta atualizar a situação da declaração correspondente.
+8. Registra falhas de processamento para investigação.
+
+O processamento é realizado pela aplicação após a persistência da notificação, sem depender de um broker de mensagens externo.
+
+Respostas previstas pelo endpoint:
+
+| HTTP | Comportamento |
+|---|---|
+| `202 Accepted` | Notificação processada/aceita |
+| `401 Unauthorized` | Segredo ausente ou inválido |
+| `400 Bad Request` | Tipo de evento não suportado ou JSON inválido |
+| `503 Service Unavailable` | Segredo do webhook não configurado |
+
+Uma notificação repetida é reconhecida pela proteção contra duplicidade e não deve gerar um novo registro de notificação.
+
+## Persistência
+
+A plataforma utiliza uma instância PostgreSQL com responsabilidades de persistência separadas por serviço.
+
+| Serviço | Schema | Responsabilidade |
+|---|---|---|
+| Import Management Service | `public` | Dados das operações de importação e remessas |
+| Siscomex Integration Service | `customs` | Declarações, consultas e notificações aduaneiras |
+| Keycloak | Banco dedicado | Identidade e autenticação |
+
+Cada serviço gerencia suas próprias migrações por meio do Flyway.
+
+A camada de aplicação define interfaces de repositório, enquanto os adaptadores de infraestrutura implementam a persistência com Spring Data JPA e PostgreSQL.
+
+Os modelos de domínio são separados das entidades de persistência. A conversão entre essas representações é realizada por mapeadores explícitos.
+
+As alterações de schema devem ser feitas por novas migrações versionadas do Flyway.
+
+Consulte [docs/persistence.md](docs/persistence.md) para mais detalhes sobre os limites de persistência.
+
+## Segurança
+
+O Keycloak fornece autenticação e gerenciamento de identidade para a plataforma.
+
+A configuração local importa o realm localizado em:
 
 ```text
 keycloak/realm-import/
 ```
 
-### Authentication flows
+### Autenticação das APIs
 
-**External API authentication**
+1. O cliente autentica-se no Keycloak.
+2. O Keycloak emite um access token.
+3. O cliente envia o JWT ao API Gateway.
+4. O Gateway valida o token utilizando o issuer e o conjunto de chaves JWK configurados.
+5. A requisição é encaminhada ao serviço de destino.
+6. Os serviços de negócio aplicam suas próprias regras de autorização.
 
-1. A client authenticates with Keycloak.
-2. Keycloak issues an access token.
-3. The client sends the JWT to the API Gateway.
-4. The gateway validates the token using the configured issuer and JWK set.
-5. The gateway forwards the request to the destination service.
+### Comunicação entre serviços
 
-**Service-to-service authentication**
+O `import-management-service` utiliza OAuth2 Client Credentials para autenticar suas chamadas ao `siscomex-integration-service`.
 
-Shipment Service uses OAuth2 client credentials when communicating with Custom Services.
+Isso mantém a autenticação entre serviços separada da autenticação dos usuários externos.
 
-This separates internal service authentication from external user authentication.
+Credenciais, tokens, certificados e segredos não devem ser versionados no repositório.
 
-### Kafka authentication
+## Executando localmente
 
-Kafka uses SASL/SCRAM-SHA-512 authentication.
-
-The application services use separate Kafka credentials:
-
-- `import-management-service`
-- `siscomex-integration-service`
-
-The local Kafka broker also uses configured ACL authorisation.
-
-Secrets and credentials are supplied through environment configuration and mounted secret files. They must not be committed to the repository.
-
-## Database Architecture
-
-The platform currently uses a shared PostgreSQL instance with service-owned schemas and persistence boundaries.
-
-| Service | Schema | Ownership |
-|---|---|---|
-| Shipment Service | `public` | Shipment data and tracking |
-| Custom Services | `customs` | Customs declarations, notifications and outbox data |
-| Keycloak | Dedicated database | Identity and access management |
-
-Each service manages its own application schema migrations through Flyway.
-
-The application layers define repository ports, while infrastructure adapters implement persistence using Spring Data JPA.
-
-Domain objects and persistence entities are deliberately separated, with explicit mapping between the two representations.
-
-Database schema changes must be managed through versioned Flyway migrations.
-
-For more information, see [Persistence Architecture](docs/persistence.md).
-
-## Messaging and Integration
-
-Apache Kafka supports asynchronous communication between the business services.
-
-The platform uses the transactional outbox pattern to publish customs events reliably.
-
-### Customs notification processing
-
-Siscomex notifications are accepted by Custom Services and persisted before asynchronous processing.
-
-The notification workflow includes:
-
-- Duplicate notification protection using event hashes.
-- Initial `RECEIVED` status.
-- Asynchronous notification processing.
-- `PROCESSED` status after successful processing.
-- Failure tracking and dead-letter handling.
-- Controlled replay of eligible failed notifications.
-
-The notification processing topic is:
-
-```text
-customs.siscomex.duimp.notifications
-```
-
-### Customs declaration status events
-
-When a customs declaration status changes, Custom Services persists the corresponding event in its transactional outbox.
-
-The outbox publisher claims pending records and publishes them to Kafka.
-
-Topic:
-
-```text
-customs.declaration.status-changed
-```
-
-Shipment Service consumes these events and records the customs status transition in the associated shipment's tracking history.
-
-### Event processing workflow
-
-```mermaid
-sequenceDiagram
-    participant Siscomex
-    participant Customs as Custom Services
-    participant DB as PostgreSQL
-    participant Kafka
-    participant Shipment as Shipment Service
-
-    Siscomex->>Customs: Webhook notification
-    Customs->>DB: Persist notification
-    Customs->>DB: Persist notification outbox event
-    Customs->>Kafka: Publish notification event
-    Kafka->>Customs: Notification event
-    Customs->>DB: Process and update declaration
-    Customs->>DB: Persist customs status outbox event
-    Customs->>Kafka: Publish status-change event
-    Kafka->>Shipment: Consume status-change event
-    Shipment->>DB: Record customs tracking event
-```
-
-### Delivery guarantees
-
-The outbox implementation provides **at-least-once delivery**, not exactly-once delivery.
-
-The publisher uses PostgreSQL row locking with `FOR UPDATE SKIP LOCKED`, claim ownership and leases to coordinate concurrent workers and recover abandoned claims.
-
-A Kafka acknowledgement can succeed while the subsequent database update fails. In that case, an event may be published again after its claim expires.
-
-Consumers must therefore be idempotent.
-
-Shipment Service performs domain-level duplicate detection using the external customs event identifier before adding a tracking event.
-
-The platform does not assume that Kafka delivery semantics alone guarantee exactly-once business effects.
-
-## Running Locally
-
-### Prerequisites
+### Pré-requisitos
 
 - Git
 - Docker Engine
 - Docker Compose
-- Java 25, for running applications outside Docker
+- Java 25, caso deseje executar os serviços diretamente no host
 
-### Environment configuration
+### Configuração das variáveis de ambiente
 
-The Compose environment requires configuration from the root `.env` file and the Custom Services environment file.
+Copie o arquivo de exemplo da raiz:
 
-The root `.env` must provide:
-
-```text
-KEYCLOAK_DATABASE_PASSWORD
-KEYCLOAK_ADMIN_USERNAME
-KEYCLOAK_ADMIN_PASSWORD
-IMPORT_MANAGEMENT_SERVICE_CLIENT_SECRET
-IMPORT_MANAGEMENT_SERVICE_KAFKA_PASSWORD
-CUSTOM_SERVICES_KAFKA_PASSWORD
+```bash
+cp .env.example .env
 ```
 
-Custom Services also loads:
+Configure as seguintes variáveis no arquivo `.env`:
+
+```dotenv
+KEYCLOAK_ADMIN_USERNAME=admin
+KEYCLOAK_ADMIN_PASSWORD=replace-with-a-strong-local-password
+KEYCLOAK_DATABASE_PASSWORD=replace-with-another-strong-password
+IMPORT_MANAGEMENT_SERVICE_CLIENT_SECRET=replace-with-a-local-client-secret
+```
+
+O `compose.yml` exige essas variáveis para inicializar o Keycloak e configurar a autenticação entre os serviços.
+
+O `siscomex-integration-service` também utiliza um arquivo de ambiente próprio:
 
 ```text
 siscomex-integration-service/.env
 ```
 
-Provide the required Siscomex credentials and webhook configuration there.
+Crie esse arquivo localmente e configure as credenciais necessárias:
 
-Kafka requires the mounted configuration files under:
-
-```text
-secrets/
+```dotenv
+SISCOMEX_CLIENT_ID=your-siscomex-client-id
+SISCOMEX_CLIENT_SECRET=your-siscomex-client-secret
+SISCOMEX_WEBHOOK_SECRET=your-webhook-secret
 ```
 
-These include:
+O endereço base do Siscomex é configurado pelo Compose para o ambiente de validação:
 
 ```text
-kafka_server_jaas.conf
-kafka-admin.properties
-kafka-healthcheck.properties
+https://val.portalunico.siscomex.gov.br
 ```
 
-Do not commit environment files containing real credentials or private secrets.
+As credenciais devem corresponder ao ambiente e às permissões disponíveis para a integração.
 
-### Start the platform
+Não versione os arquivos `.env` nem credenciais reais.
 
-Run from the repository root:
+### Inicializar a plataforma
+
+Execute na raiz do repositório:
 
 ```bash
 docker compose up -d --build
 ```
 
-Inspect container status:
+Verifique os contêineres:
 
 ```bash
 docker compose ps
 ```
 
-Follow logs for a specific service:
+Acompanhe os logs de um serviço:
 
 ```bash
 docker compose logs -f import-management-service
@@ -421,31 +409,33 @@ docker compose logs -f import-management-service
 docker compose logs -f siscomex-integration-service
 ```
 
-Follow all service logs:
+Acompanhe todos os serviços:
 
 ```bash
 docker compose logs -f
 ```
 
-### Stop the platform
+### Encerrar a plataforma
+
+Para parar os contêineres:
 
 ```bash
 docker compose down
 ```
 
-To remove Compose-managed volumes as well:
+Para remover também os volumes persistentes:
 
 ```bash
 docker compose down --volumes
 ```
 
-**Warning:** Removing volumes also removes persisted local PostgreSQL, Keycloak and Kafka data.
+**Atenção:** remover os volumes também remove os dados locais do PostgreSQL e do Keycloak.
 
 ## Health Checks
 
-Spring Boot Actuator exposes health information for the application services.
+Os serviços Spring Boot utilizam Spring Boot Actuator para disponibilizar informações de saúde.
 
-Examples:
+Exemplos de endereços locais:
 
 ```text
 http://localhost:8080/actuator/health
@@ -453,133 +443,162 @@ http://localhost:8761/actuator/health
 http://localhost:8888/actuator/health
 ```
 
-The business services also expose Actuator health endpoints on their internal Compose ports.
+Os serviços de negócio também disponibilizam seus endpoints Actuator na rede interna do Compose.
 
-The API Gateway exposes its configured gateway management endpoint for route inspection.
+O API Gateway expõe o endpoint de gerenciamento de rotas conforme sua configuração.
 
-## Building Services
+## Build
 
-Each Spring Boot application can be built independently.
-
-For example:
+O projeto pode ser compilado pela raiz utilizando o Maven Wrapper:
 
 ```bash
-./mvnw -f api-gateway/pom.xml clean package
+./mvnw clean package
+```
+
+Para compilar um módulo individual:
+
+```bash
+./mvnw -pl api-gateway -am clean package
 ```
 
 ```bash
-./mvnw -f import-management-service/pom.xml clean package
+./mvnw -pl import-management-service -am clean package
 ```
 
 ```bash
-./mvnw -f siscomex-integration-service/pom.xml clean package
+./mvnw -pl siscomex-integration-service -am clean package
 ```
 
-The same approach applies to Config Server and Discovery Server.
+O mesmo padrão pode ser utilizado para `config-server` e `discovery-server`.
 
-## Testing
+## Testes
 
-Run the test suite for each service independently.
-
-For example:
+Execute os testes de todos os módulos:
 
 ```bash
-./mvnw -f import-management-service/pom.xml test
+./mvnw test
+```
+
+Execute os testes de um módulo específico:
+
+```bash
+./mvnw -pl import-management-service -am test
 ```
 
 ```bash
-./mvnw -f siscomex-integration-service/pom.xml test
+./mvnw -pl siscomex-integration-service -am test
 ```
 
-The current test coverage includes:
+Os testes utilizam JUnit, Mockito, Spring Test e Testcontainers, incluindo testes de integração com PostgreSQL.
 
-- Shipment domain lifecycle rules.
-- Customs declaration association.
-- Customs status-change event processing.
-- Shipment consumer idempotency.
-- Customs notification processing.
-- Dead-letter notification handling.
-- Notification replay eligibility.
-- Transactional outbox publishing.
-- Outbox claim ownership and recovery.
-- PostgreSQL-specific outbox SQL and concurrent claims using Testcontainers.
+A cobertura atual contempla regras de domínio, operações de aplicação, persistência, segurança, integração HTTP e processamento de notificações.
 
-The reliability tests cover important failure and recovery behaviour, but they do not establish exactly-once delivery across distributed services.
+## CI e segurança
 
-## Documentation
+A automação do repositório utiliza GitHub Actions.
 
-Architecture and implementation documentation is maintained under `docs/` and within individual service directories.
+### Integração contínua
 
-| Document | Description |
+O workflow `.github/workflows/ci.yml`:
+
+- Detecta quais módulos foram alterados.
+- Executa os testes Maven dos módulos afetados.
+- Utiliza Java 25.
+- Disponibiliza PostgreSQL para os testes que dependem do banco.
+- Executa os módulos em uma matriz de testes.
+- Disponibiliza execução manual pelo GitHub Actions.
+
+### Análise de segurança
+
+O workflow `.github/workflows/security.yml` executa:
+
+- CodeQL para análise estática de código Java/Kotlin.
+- Dependency Review em Pull Requests.
+- Verificação de dependências com severidade alta ou superior como critério de falha.
+
+### Atualização de dependências
+
+O Dependabot está configurado para verificar semanalmente:
+
+- Dependências Maven da raiz e dos módulos.
+- GitHub Actions utilizadas pelos workflows.
+
+## Documentação
+
+A documentação de arquitetura e implementação está distribuída entre `docs/` e os diretórios dos serviços.
+
+| Documento | Conteúdo |
 |---|---|
-| [Persistence Architecture](docs/persistence.md) | Repository boundaries, domain/persistence separation, transactions and optimistic locking |
-| [Integration Roadmap](docs/roadmap/integrations.md) | Integration milestones, implementation status and remaining work |
-| [API Gateway](api-gateway/README.md) | Routing, discovery and gateway configuration |
-| [Shipment Service](import-management-service/README.md) | Shipment domain, API and customs event consumption |
-| [Custom Services](siscomex-integration-service/README.md) | Customs declarations, Siscomex integration and event publishing |
-| [Discovery Server](discovery-server/README.md) | Service registration and discovery |
-| [Config Server](config-server/README.md) | Centralised application configuration |
+| [Persistência](docs/persistence.md) | Limites dos repositórios, domínio, entidades e transações |
+| [Roadmap de integrações](docs/roadmap/integrations.md) | Evolução das integrações e funcionalidades pendentes |
+| [API Gateway](api-gateway/README.md) | Roteamento, descoberta e configuração do Gateway |
+| [Import Management Service](import-management-service/README.md) | Operações de importação e gerenciamento de remessas |
+| [Siscomex Integration Service](siscomex-integration-service/README.md) | Declarações aduaneiras e integração com o Siscomex |
+| [Discovery Server](discovery-server/README.md) | Registro e descoberta de serviços |
+| [Config Server](config-server/README.md) | Configuração centralizada |
+| [Config Repository](config-repo/README.md) | Propriedades compartilhadas e configuração dos serviços |
 
-## Development Principles
+## Princípios de desenvolvimento
 
-The project is developed incrementally, with emphasis on:
+O projeto evolui de forma incremental, priorizando:
 
-- Clear ownership of business capabilities and persistence.
-- Explicit application ports and infrastructure adapters.
-- Domain models responsible for business invariants.
-- Database migrations instead of implicit schema generation.
-- Service discovery rather than hard-coded service locations.
-- Centralised configuration.
-- OAuth2-based service authentication.
-- Asynchronous messaging where it improves service decoupling.
-- At-least-once delivery with idempotent consumers.
-- Reliable external integration through explicit boundaries.
-- Observable and independently deployable services.
-- Automated verification of business and infrastructure behaviour.
+- Limites explícitos entre responsabilidades de negócio.
+- Domínio independente dos detalhes de infraestrutura.
+- Interfaces de aplicação e adaptadores de infraestrutura.
+- Regras de negócio protegidas pelo modelo de domínio.
+- Persistência controlada por migrações versionadas.
+- Comunicação HTTP explícita entre serviços.
+- Autenticação OAuth2 e autorização baseada em tokens.
+- Integrações externas isoladas por adaptadores.
+- Validação de entradas e tratamento explícito de falhas.
+- Testes automatizados de regras de negócio e infraestrutura.
+- Serviços independentes e configuração centralizada.
 
-## Project Status
+A arquitetura deve refletir as necessidades reais do domínio. Novas abstrações e mecanismos de comunicação só devem ser introduzidos quando houver uma necessidade funcional e operacional clara.
 
-The platform is under active development.
+## Status do projeto
 
-### Implemented
+O projeto está em desenvolvimento ativo.
 
-- [x] Spring Cloud service discovery.
-- [x] Centralised configuration.
-- [x] API Gateway and service routing.
-- [x] Keycloak integration and JWT validation.
-- [x] OAuth2 service-to-service authentication.
-- [x] Kafka authentication using SASL/SCRAM-SHA-512.
-- [x] Shipment registration and retrieval.
-- [x] Shipment lifecycle domain model.
-- [x] PostgreSQL persistence and Flyway migrations.
-- [x] Customs declaration management foundation.
-- [x] Siscomex webhook notification intake.
-- [x] Customs notification processing and replay.
-- [x] Transactional customs outbox.
-- [x] Kafka customs status-change publishing.
-- [x] Shipment customs declaration association.
-- [x] Shipment customs status event consumption.
-- [x] Domain-level duplicate customs tracking-event detection.
-- [x] Outbox claim ownership and lease recovery.
-- [x] PostgreSQL concurrency tests for outbox claims.
-- [x] End-to-end customs-to-shipment event flow validation.
+### Implementado
 
-### Remaining work
+- [x] Estrutura multi-módulo Maven.
+- [x] API Gateway com roteamento.
+- [x] Descoberta de serviços com Eureka.
+- [x] Configuração centralizada com Spring Cloud Config.
+- [x] Integração com Keycloak.
+- [x] Validação de JWT.
+- [x] Autenticação OAuth2 entre serviços.
+- [x] Persistência PostgreSQL.
+- [x] Migrações com Flyway.
+- [x] Domínio e persistência de operações de importação.
+- [x] Registro e consulta de remessas.
+- [x] Associação entre remessas e declarações aduaneiras.
+- [x] Registro local de declarações aduaneiras.
+- [x] Integração com operações DUIMP.
+- [x] Estrutura de integração com o Catálogo de Produtos (CATP).
+- [x] Recebimento de notificações Siscomex.
+- [x] Proteção contra notificações duplicadas.
+- [x] Atualização da situação local da declaração a partir de notificações.
+- [x] Testes automatizados dos módulos.
+- [x] Pipeline de CI com GitHub Actions.
+- [x] Análise estática com CodeQL.
+- [x] Revisão automatizada de dependências.
+- [x] Atualizações automatizadas com Dependabot.
 
-- [ ] Complete Siscomex credential management.
-- [ ] Complete and harden the external authentication lifecycle.
-- [ ] Expand customs API operations against the official Siscomex API.
-- [ ] Verify failure and recovery scenarios across the full event workflow.
-- [ ] Define out-of-order event handling.
-- [ ] Expand integration and contract testing.
-- [ ] Improve distributed tracing and correlation IDs.
-- [ ] Add operational metrics and alerting.
-- [ ] Complete CI/CD workflows.
-- [ ] Prepare production deployment and operational hardening.
+### Próximas etapas
 
-The detailed implementation roadmap is maintained in [docs/roadmap/integrations.md](docs/roadmap/integrations.md).
+- [ ] Completar o gerenciamento do ciclo de vida das credenciais Siscomex.
+- [ ] Completar e validar o ciclo de autenticação externa.
+- [ ] Expandir as operações DUIMP de acordo com a especificação oficial.
+- [ ] Validar os fluxos de integração no ambiente oficial de validação.
+- [ ] Refinar o tratamento de falhas e recuperação de notificações.
+- [ ] Expandir os testes de integração e contratos HTTP.
+- [ ] Melhorar rastreabilidade, métricas e observabilidade.
+- [ ] Evoluir os fluxos de negócio conforme o entendimento do ciclo de vida aduaneiro.
 
-## Repository
+O roadmap detalhado está disponível em [docs/roadmap/integrations.md](docs/roadmap/integrations.md).
+
+## Repositório
 
 [GitHub: ffakira/logistics-platform](https://github.com/ffakira/logistics-platform)
-

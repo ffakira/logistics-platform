@@ -1,585 +1,844 @@
+# Siscomex Integration Service
 
+Serviço responsável pela integração entre a plataforma logística e o Portal Único Siscomex.
 
-# Custom Services
+O `siscomex-integration-service` centraliza as operações de comunicação com as APIs do Siscomex, mantém os registros locais de declarações aduaneiras e recebe notificações HTTP relacionadas ao ciclo de vida de DUIMPs.
 
-Custom Services is the customs integration service within the Logistics Platform. It manages customs declarations and provides the integration boundary between internal logistics services and Brazil's Siscomex Portal Único.
+## Responsabilidades
 
-The service owns customs declaration data, handles Siscomex communication, processes incoming customs notifications and publishes customs events to other services through Kafka.
+- Registrar e consultar declarações aduaneiras na plataforma.
+- Consultar declarações e modelos de DUIMP no Siscomex.
+- Criar, atualizar e excluir rascunhos de DUIMP e seus itens.
+- Solicitar registro e retificação de DUIMP.
+- Consultar diagnósticos e valores calculados.
+- Consultar informações do E-Docex.
+- Consultar e exportar dados do Catálogo de Produtos (CATP).
+- Receber notificações de situação de DUIMP enviadas pelo Siscomex.
+- Persistir o histórico de consultas e notificações recebidas.
+- Manter o status local das declarações a partir das consultas e notificações.
 
-## Responsibilities
+O serviço é proprietário dos dados persistidos no schema `customs`. Outros serviços devem acessar essas informações por meio da API HTTP, sem consultar diretamente suas tabelas.
 
-- Register and retrieve customs declarations.
-- Support DUIMP declaration operations.
-- Consult declaration information through Siscomex.
-- Retrieve DUIMP models, item models and registration models.
-- Receive and validate Siscomex webhook notifications.
-- Deduplicate incoming notifications.
-- Process customs status notifications asynchronously.
-- Track notification processing status and failures.
-- Support controlled replay of eligible failed notifications.
-- Publish customs declaration status-change events.
-- Maintain reliable asynchronous communication through a transactional outbox.
+## Arquitetura
 
-## Architecture
+O projeto utiliza uma organização baseada em Ports and Adapters (arquitetura hexagonal), separando a apresentação HTTP, os casos de uso, o domínio e as integrações externas.
 
-Custom Services operates independently from other Spring Boot services in the logistics platform.
+```mermaid
+flowchart TB
+    Client["API Clients"]
+    Import["Import Management Service"]
+    Siscomex["Portal Único Siscomex"]
+    DB[("PostgreSQL<br/>customs schema")]
 
-```text
-                   Siscomex
-                      |
-                      | Webhook
-                      v
-               Custom Services
-                      |
-              +-------+--------+
-              |                |
-              v                v
-          PostgreSQL       Siscomex API
-          customs schema
-              |
-       +------+------+
-       |             |
-       v             v
-   Notification    Transactional
-      Inbox          Outbox
-       |                |
-       v                v
-   Notification     Outbox Publisher
-    Consumer            |
-       |                v
-       v              Kafka
-   Declaration          |
-    Status              v
-                    Shipment Service
-                         |
-                         v
-                   Tracking History
+    subgraph Service["Siscomex Integration Service"]
+        HTTP["Presentation<br/>HTTP Controllers"]
+        App["Application<br/>Use Cases and Services"]
+        Domain["Domain<br/>Models and Rules"]
+        Adapters["Infrastructure<br/>Adapters and Clients"]
+        Persistence["Persistence<br/>JPA Repositories"]
+        Security["Security<br/>OAuth2 Resource Server"]
+    end
+
+    Client --> HTTP
+    Import -->|"HTTP / JWT"| HTTP
+    Siscomex -->|"HTTP Webhook"| HTTP
+
+    HTTP --> App
+    HTTP --> Security
+    App --> Domain
+    App --> Adapters
+    App --> Persistence
+    Adapters -->|"Authenticated HTTP"| Siscomex
+    Persistence --> DB
 ```
 
-### Service boundaries
+### Camadas
 
-| Component | Responsibility |
+| Camada | Pacote | Responsabilidade |
+|---|---|---|
+| Presentation | `presentation.http` | Controllers, DTOs e tratamento de exceções HTTP |
+| Application | `application` | Casos de uso, serviços de aplicação e portas |
+| Domain | `domain` | Modelos de domínio, enums e regras de transição |
+| Infrastructure | `infrastructure` | Clientes Siscomex, autenticação, segurança e persistência |
+
+### Portas de aplicação
+
+As interfaces em `application.port.in` representam os casos de uso disponibilizados à camada de apresentação.
+
+As interfaces em `application.port.out` representam as dependências externas necessárias aos casos de uso, como:
+
+- `SiscomexDuimpPort`
+- `SiscomexCatpPort`
+- `CustomsDeclarationRepository`
+- `CustomsDeclarationConsultationRepository`
+
+Os adapters de infraestrutura implementam essas dependências.
+
+## Tecnologias
+
+| Tecnologia | Utilização |
 |---|---|
-| Custom Services | Customs declaration business operations |
-| PostgreSQL | Customs-owned persistent data |
-| Siscomex | External customs integration |
-| Kafka | Asynchronous event distribution |
-| Shipment Service | Shipment lifecycle and customs associations |
-| API Gateway | External HTTP entry point |
+| Java | Linguagem da aplicação |
+| Spring Boot | Framework principal |
+| Spring Web MVC | API HTTP |
+| Spring RestClient | Comunicação com o Siscomex |
+| Spring Security | Autenticação e autorização |
+| OAuth2 Resource Server | Validação de JWT |
+| Spring Data JPA | Persistência |
+| PostgreSQL | Banco de dados |
+| Flyway | Migrações de banco de dados |
+| Spring Cloud Config | Configuração centralizada, quando disponível |
+| Eureka Client | Registro e descoberta de serviços, conforme configuração do ambiente |
+| Testcontainers | Testes de integração com PostgreSQL |
 
-Custom Services owns its customs declaration data. Other services must retrieve customs information through its API or consume published events. They must not access its database tables directly.
+As versões efetivas das dependências são gerenciadas pelo POM pai da plataforma.
 
-## Technology Stack
+## Integração com o Siscomex
 
-| Technology | Purpose |
-|---|---|
-| Java 25 | Application runtime |
-| Spring Boot 4.2.0 | Application framework |
-| Spring Web | REST API |
-| Spring Security | API and resource-server security |
-| Spring Data JPA | Persistence |
-| Spring JDBC | PostgreSQL outbox claiming |
-| PostgreSQL 18 | Relational database |
-| Flyway | Database migrations |
-| Spring Cloud Config | Centralised configuration |
-| Eureka | Service discovery |
-| Apache Kafka 4.1.1 | Event-driven communication |
-| Maven | Dependency management and builds |
-| Docker Compose | Local development environment |
+A comunicação com o Portal Único é realizada por HTTP, utilizando `RestClient`.
 
-## API
+O serviço possui clientes autenticados para os perfis `IMPEXP` e `DEPOSIT`.
 
-Base URL:
+### Autenticação
 
-```text
-http://localhost:8082
+A autenticação é centralizada em `SiscomexTokenProvider`.
+
+O provedor mantém tokens em memória, separados por perfil, e utiliza sincronização por perfil para evitar autenticações concorrentes desnecessárias.
+
+O token é considerado válido até 30 segundos antes do horário de expiração.
+
+O `SiscomexAuthenticationInterceptor` adiciona os headers de autenticação às requisições:
+
+- `Authorization`
+- `X-CSRF-Token`, quando disponível.
+
+As respostas também podem atualizar os metadados do token por meio dos headers `X-CSRF-Token` e `X-CSRF-Expiration`.
+
+```mermaid
+sequenceDiagram
+    participant UseCase as Application Use Case
+    participant Client as Siscomex RestClient
+    participant Interceptor as Authentication Interceptor
+    participant Provider as Token Provider
+    participant Auth as Siscomex Authentication API
+    participant API as Siscomex API
+
+    UseCase->>Client: Execute operation
+    Client->>Interceptor: Intercept request
+    Interceptor->>Provider: getToken(role)
+
+    alt Token valid
+        Provider-->>Interceptor: Cached token
+    else Token missing or expired
+        Provider->>Auth: Authenticate(role)
+        Auth-->>Provider: Token and expiration
+        Provider-->>Interceptor: New token
+    end
+
+    Interceptor->>API: HTTP request with Authorization
+    API-->>Interceptor: HTTP response and headers
+    Interceptor->>Provider: Update token metadata
+    Interceptor-->>Client: Response
+    Client-->>UseCase: Result
 ```
 
-### Register a customs declaration
+Os tokens são mantidos em memória. Portanto, uma reinicialização da aplicação exige uma nova autenticação quando uma operação Siscomex for executada.
 
-`POST /api/customs-declarations`
+## API HTTP
 
-Registers a customs declaration in the platform.
+Os endpoints abaixo são definidos pelos controllers do serviço.
 
-Example:
+Os endpoints de integração com o Siscomex retornam os payloads JSON recebidos da API externa, salvo quando indicado de outra forma.
 
-```bash
-curl -i -X POST \
-  http://localhost:8082/api/customs-declarations \
-  -H "Content-Type: application/json" \
-  -d '{
-    "type": "DUIMP",
-    "declarationNumber": "26BR00000000001"
-  }'
+### Declarações aduaneiras locais
+
+| Método | Endpoint | Descrição |
+|---|---|---|
+| `POST` | `/api/customs-declarations` | Registra uma declaração local |
+| `GET` | `/api/customs-declarations/{id}` | Consulta uma declaração local pelo UUID |
+| `GET` | `/api/customs-declarations/{id}/consult?version={version}` | Consulta a declaração no Siscomex |
+
+O registro local aceita os tipos definidos em `DeclarationType`:
+
+- `DUIMP`
+- `DU_E`
+
+Exemplo de registro:
+
+```http
+POST /api/customs-declarations
+Content-Type: application/json
 ```
-
-A successful registration returns `201 Created`.
-
-### Retrieve a customs declaration
-
-`GET /api/customs-declarations/{id}`
-
-Retrieves a locally registered customs declaration by its internal UUID.
-
-Example:
-
-```bash
-curl -i \
-  http://localhost:8082/api/customs-declarations/00000000-0000-0000-0000-000000000000
-```
-
-Example response:
 
 ```json
 {
-  "id": "00000000-0000-0000-0000-000000000000",
   "type": "DUIMP",
-  "declarationNumber": "26BR00000000001",
-  "status": "REGISTERED",
-  "createdAt": "2026-12-11T21:12:52.125528Z",
-  "updatedAt": "2026-12-11T21:12:52.125528Z"
+  "declarationNumber": "26BR00000000001"
 }
 ```
 
-The identifiers and timestamps are illustrative.
+A resposta de criação utiliza HTTP `201 Created`.
 
-### Consult a customs declaration
+A consulta local recupera os dados persistidos no PostgreSQL. Ela não realiza uma nova chamada ao Siscomex.
 
-`GET /api/customs-declarations/{id}/consult?version={version}`
+A consulta externa exige uma declaração local existente e do tipo `DUIMP`. O resultado da consulta é persistido em `customs_declaration_consultations`, mantendo o payload retornado e a versão consultada.
 
-Consults a declaration through the external customs integration.
+### Modelos de DUIMP
 
-Example:
-
-```bash
-curl -i \
-  "http://localhost:8082/api/customs-declarations/00000000-0000-0000-0000-000000000000/consult?version=1"
-```
-
-This operation is distinct from local declaration retrieval:
-
-- Local retrieval reads information already stored by Custom Services.
-- Consultation communicates with the external Siscomex integration.
-
-The consultation result depends on valid credentials, declaration availability, permissions and the external environment.
-
-### DUIMP model operations
-
-The service also exposes endpoints for retrieving DUIMP models and related information.
-
-| Method | Endpoint | Purpose |
+| Método | Endpoint | Descrição |
 |---|---|---|
-| GET | `/api/customs-declarations/siscomex/model` | Retrieve a DUIMP model |
-| GET | `/api/customs-declarations/siscomex/model/items` | Retrieve a DUIMP items model |
-| GET | `/api/customs-declarations/siscomex/model/registration` | Retrieve a DUIMP registration model |
-| POST | `/api/customs-declarations/siscomex/{number}/{version}/diagnostics` | Request DUIMP diagnostics |
-| GET | `/api/customs-declarations/siscomex/{number}/{version}/diagnostics` | Retrieve DUIMP diagnostics |
+| `GET` | `/api/customs-declarations/siscomex/model` | Consulta o modelo geral da DUIMP |
+| `GET` | `/api/customs-declarations/siscomex/model/items` | Consulta o modelo de itens |
+| `GET` | `/api/customs-declarations/siscomex/model/registration` | Consulta o modelo de registro |
 
-The model endpoints require `number` and `version` query parameters.
+Parâmetros:
 
-Example:
+| Parâmetro | Endpoints | Descrição |
+|---|---|---|
+| `number` | Todos | Número da DUIMP |
+| `version` | Todos | Versão da DUIMP |
+| `initialItem` | Modelo de itens | Posição inicial dos itens |
+| `pageSize` | Modelo de itens | Quantidade de itens solicitados |
 
-```bash
-curl -i \
-  "http://localhost:8082/api/customs-declarations/siscomex/model?number=26BR00000000001&version=1"
-```
+### Consulta de DUIMP
 
-These operations depend on the corresponding Siscomex API capabilities and integration configuration.
+| Método | Endpoint | Descrição |
+|---|---|---|
+| `GET` | `/api/customs-declarations/siscomex/{number}/{version}` | Consulta uma DUIMP registrada |
+| `GET` | `/api/customs-declarations/siscomex/{number}/{version}/calculated-values` | Consulta os valores calculados da DUIMP |
+| `GET` | `/api/customs-declarations/siscomex/{number}/{version}/items` | Consulta os itens da DUIMP |
+| `GET` | `/api/customs-declarations/siscomex/{number}/{version}/items/{itemNumber}` | Consulta um item específico |
+| `GET` | `/api/customs-declarations/siscomex/{number}/{version}/items/{itemNumber}/calculated-values` | Consulta os valores calculados de um item |
 
-## Siscomex Webhook Integration
+Na consulta paginada de itens, os valores padrão são:
 
-Custom Services exposes a webhook endpoint for receiving DUIMP status notifications.
+| Parâmetro | Valor padrão |
+|---|---:|
+| `initialItem` | `1` |
+| `pageSize` | `100` |
+
+### Criação e manutenção de DUIMP
+
+| Método | Endpoint | Descrição |
+|---|---|---|
+| `POST` | `/api/customs-declarations/siscomex/duimp` | Cria um rascunho de DUIMP |
+| `PUT` | `/api/customs-declarations/siscomex/{number}/{version}` | Atualiza uma DUIMP |
+| `DELETE` | `/api/customs-declarations/siscomex/{number}/{version}` | Exclui uma DUIMP |
+| `POST` | `/api/customs-declarations/siscomex/{number}/{version}/items` | Adiciona itens |
+| `PUT` | `/api/customs-declarations/siscomex/{number}/{version}/items` | Atualiza itens |
+| `DELETE` | `/api/customs-declarations/siscomex/{number}/{version}/items/{itemNumber}` | Exclui um item |
+
+As operações que recebem dados de criação ou atualização esperam um corpo JSON.
+
+A criação de rascunho retorna HTTP `201 Created`. As demais operações seguem os status definidos pelos respectivos controllers.
+
+### Retificação e registro
+
+| Método | Endpoint | Descrição |
+|---|---|---|
+| `POST` | `/api/customs-declarations/siscomex/{number}/{version}` | Solicita a criação de uma retificação |
+| `POST` | `/api/customs-declarations/siscomex/{number}/{version}/registration` | Solicita o registro da DUIMP |
+
+A solicitação de registro retorna HTTP `202 Accepted`.
+
+### Diagnósticos
+
+| Método | Endpoint | Descrição |
+|---|---|---|
+| `POST` | `/api/customs-declarations/siscomex/{number}/{version}/diagnostics` | Solicita diagnósticos |
+| `GET` | `/api/customs-declarations/siscomex/{number}/{version}/diagnostics` | Consulta diagnósticos |
+| `POST` | `/api/customs-declarations/siscomex/{number}/{version}/diagnostics/unlock` | Desbloqueia diagnósticos |
+
+### E-Docex
+
+| Método | Endpoint | Descrição |
+|---|---|---|
+| `GET` | `/api/customs-declarations/siscomex/edocex/operations/{operationType}/document-types` | Consulta os tipos de documentos de uma operação |
+| `GET` | `/api/customs-declarations/siscomex/edocex/document-types/{documentTypeId}/keywords` | Consulta as palavras-chave de um tipo de documento |
+
+### CATP: Catálogo de Produtos
+
+O serviço também disponibiliza operações para consulta e exportação de informações do Catálogo de Produtos.
+
+| Método | Endpoint | Descrição |
+|---|---|---|
+| `GET` | `/api/siscomex/catp/products` | Pesquisa produtos |
+| `GET` | `/api/siscomex/catp/products/{root}/{code}/{version}` | Consulta uma versão de produto |
+| `GET` | `/api/siscomex/catp/products/{root}/export` | Exporta produtos em ZIP |
+| `GET` | `/api/siscomex/catp/foreign-operators` | Pesquisa operadores estrangeiros |
+| `GET` | `/api/siscomex/catp/foreign-operators/{root}/{countryCode}/{code}/{version}` | Consulta uma versão de operador estrangeiro |
+| `GET` | `/api/siscomex/catp/foreign-operators/{root}/export` | Exporta operadores estrangeiros em ZIP |
+| `GET` | `/api/siscomex/catp/manufacturers/{root}/export` | Exporta associações de fabricantes em ZIP |
+
+As pesquisas recebem `cpfCnpjRaiz` e encaminham os demais parâmetros de consulta à camada de aplicação.
+
+Nas operações de exportação, `showDeactivated` controla a inclusão de registros desativados. Seu valor padrão é `false`.
+
+Os endpoints de exportação retornam conteúdo `application/zip`.
+
+## Webhook Siscomex
+
+O serviço recebe notificações de situação de DUIMP por HTTP.
+
+Endpoint:
 
 ```http
 POST /api/webhooks/siscomex/duimp
 ```
 
-The endpoint expects the following headers:
-
-| Header | Purpose |
-|---|---|
-| `event-type` | Identifies the notification type |
-| `secret` | Validates the configured webhook secret |
-| `Content-Type` | JSON request body |
-
-Currently supported event type:
+Tipo de evento suportado:
 
 ```text
 dimp-situacao-import
 ```
 
-The webhook secret is configured through:
+### Headers
 
-```text
-SISCOMEX_WEBHOOK_SECRET
+| Header | Obrigatório | Finalidade |
+|---|---|---|
+| `event-type` | Sim | Identifica o tipo de evento |
+| `secret` | Sim | Valida o segredo compartilhado |
+| `Content-Type` | Conforme requisição | Identifica o formato do payload |
+
+O endpoint exige que `siscomex.webhook.secret` esteja configurado.
+
+A comparação do segredo utiliza `MessageDigest.isEqual`, evitando uma comparação convencional de strings.
+
+### Estrutura do payload
+
+O processamento espera um objeto JSON com os seguintes campos:
+
+```json
+{
+  "identificacao": {
+    "numero": "26BR00000000001",
+    "versao": "1"
+  },
+  "situacaoDuimp": "REGISTRADA_AGUARDANDO_CANAL",
+  "dataEvento": "2026-12-16T12:00:00Z"
+}
 ```
 
-The endpoint validates:
+Os valores são ilustrativos. O processamento exige:
 
-- Webhook secret configuration.
-- Supplied secret using constant-time comparison.
-- Supported event type.
-- JSON payload validity.
-- Payload root structure.
+- `identificacao.numero`
+- `identificacao.versao`
+- `situacaoDuimp`
+- `dataEvento`
 
-### Webhook responses
+O campo `dataEvento` é validado durante a leitura do payload, mas não é utilizado para ordenar ou reconciliar eventos no serviço atual.
 
-| HTTP status | Behaviour |
+### Processamento
+
+O recebimento é realizado em duas etapas lógicas: persistência da notificação e processamento da notificação persistida.
+
+```mermaid
+sequenceDiagram
+    participant Siscomex
+    participant Controller as Webhook Controller
+    participant Receiver as Receive Notification Service
+    participant Persistence as Persistence Service
+    participant DB as PostgreSQL
+    participant Processor as Processing Service
+    participant Status as DUIMP Status Service
+
+    Siscomex->>Controller: POST /api/webhooks/siscomex/duimp
+    Controller->>Controller: Validate secret, event type and JSON
+
+    alt Invalid configuration or request
+        Controller-->>Siscomex: 503 / 401 / 400
+    else Valid request
+        Controller->>Receiver: receive(eventType, payload)
+        Receiver->>Receiver: Calculate SHA-256 hash
+        Receiver->>Persistence: persist(eventType, hash, payload)
+        Persistence->>DB: INSERT ON CONFLICT DO NOTHING
+
+        alt New notification
+            DB-->>Persistence: Inserted
+        else Existing event hash
+            DB-->>Persistence: Existing notification ID
+        end
+
+        Persistence-->>Receiver: Notification ID
+        Receiver->>Processor: process(notificationId)
+        Processor->>DB: SELECT notification FOR UPDATE
+
+        alt Already processed
+            Processor-->>Receiver: false
+        else Not processed
+            Processor->>Processor: Validate event and payload
+            Processor->>Status: Apply DUIMP status
+            Status->>DB: Update declaration
+            Processor->>DB: Mark notification PROCESSED
+            Processor-->>Receiver: true
+        end
+
+        Receiver-->>Controller: accepted / duplicate
+        Controller-->>Siscomex: 202 Accepted
+    end
+```
+
+O processamento ocorre durante a própria chamada HTTP. O endpoint não representa um consumidor assíncrono de uma fila.
+
+### Deduplicação
+
+O serviço calcula um hash SHA-256 a partir da concatenação:
+
+```text
+event-type + "\n" + payload
+```
+
+O hash é persistido em `event_hash`, que possui uma constraint de unicidade no PostgreSQL.
+
+Quando uma notificação com o mesmo hash já existe, o serviço recupera o registro existente.
+
+O processamento utiliza bloqueio pessimista (`PESSIMISTIC_WRITE`) para serializar o acesso ao registro da notificação.
+
+Se o registro já estiver com status `PROCESSED`, ele não será processado novamente.
+
+A deduplicação utiliza o conteúdo recebido. Payloads JSON semanticamente equivalentes, mas serializados de forma diferente, podem produzir hashes diferentes.
+
+### Respostas HTTP
+
+| Status | Condição |
 |---|---|
-| `202 Accepted` | Notification accepted for asynchronous processing |
-| `401 Unauthorized` | Invalid or missing webhook secret |
-| `400 Bad Request` | Unsupported event type or invalid payload |
-| `503 Service Unavailable` | Webhook secret is not configured |
+| `202 Accepted` | Notificação aceita ou já existente |
+| `400 Bad Request` | Tipo de evento não suportado ou JSON inválido |
+| `401 Unauthorized` | Segredo ausente ou inválido |
+| `503 Service Unavailable` | Segredo do webhook não configurado |
 
-The accepted response distinguishes between:
+Corpo da resposta de sucesso:
 
 ```text
 QUEUED
+```
+
+Ou, quando o registro já estava processado:
+
+```text
 DUPLICATE
 ```
 
-A duplicate notification is acknowledged without creating another notification record.
+O `202 Accepted` não deve ser interpretado como uma confirmação de processamento assíncrono. A implementação atual tenta processar a notificação antes de devolver a resposta.
 
-### Notification processing lifecycle
+### Falhas de processamento
 
-Incoming notifications are persisted before asynchronous processing.
+Se o processamento lançar uma exceção, o serviço tenta registrar a falha na notificação.
 
-```text
-Siscomex Webhook
-       |
-       v
-Validate Request
-       |
-       v
-Calculate Event Hash
-       |
-       v
-Persist Notification
-       |
-       v
-Notification Outbox
-       |
-       v
-Kafka
-       |
-       v
-Notification Consumer
-       |
-       v
-Apply Declaration Status
-       |
-       v
-Mark PROCESSED
-```
+Os campos utilizados incluem:
 
-Notifications use the following processing states:
+- `dead_lettered_at`
+- `failure_reason`
 
-| Status | Meaning |
+A notificação mantém seu status `RECEIVED` quando ocorre essa falha.
+
+Uma nova requisição com o mesmo hash pode encontrar o registro existente e tentar processá-lo novamente, pois o registro não está marcado como `PROCESSED`.
+
+**Limitação atual:** existem campos de recuperação e contagem de replay no schema, mas não há endpoint ou serviço de aplicação implementado para administrar replays manualmente. Também não há um processo agendado de recuperação identificado no código atual.
+
+## Status de declarações
+
+O domínio mantém os seguintes estados locais:
+
+| Status | Significado |
 |---|---|
-| `RECEIVED` | Notification has been accepted and is awaiting successful processing |
-| `PROCESSED` | Notification has been successfully applied |
+| `REGISTERED` | Declaração registrada localmente |
+| `PROCESSING` | Em processamento |
+| `UNDER_REVIEW` | Em análise |
+| `CLEARED` | Desembaraçada |
+| `REJECTED` | Rejeitada |
+| `CANCELLED` | Cancelada |
 
-Incoming notification hashes provide duplicate protection through a database uniqueness constraint.
+Os estados `CLEARED`, `REJECTED` e `CANCELLED` são terminais na implementação atual.
 
-The consumer checks the persisted notification status before processing. Successfully processed notifications are not applied again when the same queued notification is delivered again.
+### Transições permitidas
 
-### Failure handling and dead-letter processing
+```mermaid
+stateDiagram-v2
+    [*] --> REGISTERED
 
-Failed notification processing is handled through Kafka's dead-letter topic.
+    REGISTERED --> PROCESSING
+    REGISTERED --> UNDER_REVIEW
+    REGISTERED --> CLEARED
+    REGISTERED --> REJECTED
+    REGISTERED --> CANCELLED
 
-The dead-letter consumer:
+    PROCESSING --> UNDER_REVIEW
+    PROCESSING --> CLEARED
+    PROCESSING --> REJECTED
+    PROCESSING --> CANCELLED
 
-- Reads the original notification reference.
-- Extracts the Kafka failure reason when available.
-- Records the failure against the notification.
-- Preserves failure information for investigation.
+    UNDER_REVIEW --> PROCESSING
+    UNDER_REVIEW --> CLEARED
+    UNDER_REVIEW --> REJECTED
+    UNDER_REVIEW --> CANCELLED
 
-The notification persistence model tracks:
-
-- Dead-letter timestamp.
-- Failure reason.
-- Replay count.
-- Last replay timestamp.
-
-### Notification replay
-
-`ReplaySiscomexNotificationService` provides controlled replay of eligible failed notifications.
-
-The replay operation:
-
-1. Validates that the notification is eligible for replay.
-2. Clears the previous dead-letter information.
-3. Increments the replay count.
-4. Records the replay timestamp.
-5. Persists a new outbox event for asynchronous processing.
-
-Replay is implemented as an application service. A dedicated public HTTP replay endpoint is not currently documented as available.
-
-## Event-Driven Communication
-
-Custom Services publishes customs declaration status changes through Apache Kafka.
-
-Configured event topic:
-
-```text
-customs.declaration.status-changed
+    CLEARED --> [*]
+    REJECTED --> [*]
+    CANCELLED --> [*]
 ```
 
-The event publishing workflow uses the transactional outbox pattern.
+As regras são implementadas em `CustomsDeclaration.updateStatus`.
 
-### Transactional outbox
+Uma tentativa de transição inválida gera `InvalidDeclarationTransitionException`, que é traduzida para HTTP `409 Conflict`.
 
-Business changes and their corresponding outbox records are persisted within the same database transaction.
+### Mapeamento de situações Siscomex
+
+O `SiscomexDuimpStatusMapper` realiza o mapeamento das situações externas para os estados locais.
+
+| Situação Siscomex | Status local |
+|---|---|
+| `REGISTRADA_AGUARDANDO_CANAL` | `PROCESSING` |
+| `EM_CONFERENCIA_SELECIONADA` | `UNDER_REVIEW` |
+| `DESEMBARACADA_AGUARDANDO_PENDENCIA_TRIBUTOS_ESTADUAIS` | `CLEARED` |
+| `DESEMBARACADA_AGUARDANDO_ENTREGA_CARGA` | `CLEARED` |
+| `DESEMBARACADA_CARGA_ENTREGUE` | `CLEARED` |
+| `CANCELADA_PELA_ADUANA` | `CANCELLED` |
+| `CANCELADA_POR_APURACAO` | `CANCELLED` |
+
+Situações não reconhecidas retornam um resultado de mapeamento vazio.
+
+No processamento de webhook, uma situação desconhecida impede a conclusão do processamento e provoca o registro da falha.
+
+**Observação:** a atualização de status por notificação localiza a declaração pelo tipo `DUIMP` e pelo número da declaração. Embora a versão e a data do evento sejam extraídas do payload, elas não são utilizadas para selecionar a declaração ou ordenar notificações.
+
+## Persistência
+
+O serviço utiliza PostgreSQL e mantém suas tabelas no schema:
 
 ```text
-Application Service
-       |
-       v
-Database Transaction
-       |
-       +------ Customs Declaration Update
-       |
-       +------ Outbox Event
-                    |
-                    v
-              Outbox Publisher
-                    |
-                    v
-                   Kafka
-                    |
-                    v
-              Shipment Service
+customs
 ```
 
-The outbox publisher periodically searches for pending events.
+As migrações estão localizadas em:
 
-The current implementation includes:
+```text
+src/main/resources/db/migration/
+```
 
-- Scheduled outbox polling.
-- Batch claiming of pending events.
-- PostgreSQL `FOR UPDATE SKIP LOCKED`.
-- Claim identifiers for ownership verification.
-- Time-limited claim leases.
-- Recovery of expired claims.
-- Kafka publication acknowledgement.
-- Conditional publication marking.
-- Claim release after publication failure where possible.
+### Estrutura de dados
 
-### Concurrent outbox claiming
+| Tabela | Finalidade |
+|---|---|
+| `customs.customs_declarations` | Declarações aduaneiras registradas localmente |
+| `customs.customs_declaration_consultations` | Histórico de consultas externas |
+| `customs.siscomex_webhook_notifications` | Notificações recebidas e seu estado de processamento |
+| `customs.outbox_events` | Estrutura criada por migração para eventos de outbox |
 
-Multiple publisher workers must not claim the same event simultaneously.
+Relacionamentos principais:
 
-PostgreSQL row locking and `SKIP LOCKED` allow workers to claim different available records without waiting for records already locked by another worker.
+```mermaid
+erDiagram
+    CUSTOMS_DECLARATIONS ||--o{ CUSTOMS_DECLARATION_CONSULTATIONS : has
 
-Claims are associated with a unique claim identifier and an expiration timestamp.
+    CUSTOMS_DECLARATIONS {
+        uuid id PK
+        varchar type
+        varchar declaration_number
+        varchar status
+        timestamptz created_at
+        timestamptz updated_at
+    }
 
-A publisher can mark an event as published or release its claim only while it still owns that claim.
+    CUSTOMS_DECLARATION_CONSULTATIONS {
+        uuid id PK
+        uuid declaration_id FK
+        varchar declaration_version
+        text response_payload
+        timestamptz consulted_at
+    }
 
-### Delivery guarantees
+    SISCOMEX_WEBHOOK_NOTIFICATIONS {
+        uuid id PK
+        varchar event_type
+        varchar event_hash UK
+        text payload
+        varchar status
+        timestamptz received_at
+        timestamptz processed_at
+        timestamptz dead_lettered_at
+        text failure_reason
+        integer replay_count
+        timestamptz last_replayed_at
+    }
 
-The outbox implementation provides **at-least-once delivery**, not exactly-once delivery.
+    OUTBOX_EVENTS {
+        uuid id PK
+        uuid aggregate_id
+        varchar topic
+        varchar message_key
+        text payload
+        timestamptz created_at
+        timestamptz published_at
+        uuid claim_id
+        timestamptz claimed_until
+    }
+```
 
-A Kafka acknowledgement may succeed while the subsequent database update fails. In that situation, the event can become available again after its lease expires and may be published more than once.
+A tabela `outbox_events` está presente nas migrações, mas não foi identificada uma implementação Java de publicação, consumo ou gerenciamento desses registros no código atual. Sua presença no banco não significa que exista um fluxo de outbox ativo.
 
-Consequently:
+### Migrações existentes
 
-- Consumers must be idempotent.
-- Duplicate message delivery is expected.
-- Claim ownership prevents stale publishers from modifying claims owned by other workers.
-- Lease expiration provides recovery when a publisher cannot release its claim.
-- Exactly-once business effects must not be inferred from Kafka delivery semantics.
+| Migração | Alteração |
+|---|---|
+| `V1` | Criação de declarações aduaneiras |
+| `V2` | Criação da tabela de outbox |
+| `V3` | Criação do histórico de consultas |
+| `V4` | Criação das notificações de webhook |
+| `V5` | Adição de campos de claim à outbox |
+| `V6` | Adição de campos de recuperação de notificações |
 
-## Shipment Integration
+### Diretrizes
 
-Shipment Service communicates with Custom Services through HTTP when associating customs declarations.
+- Não altere migrações já aplicadas em ambientes compartilhados.
+- Crie uma nova migração para cada alteração estrutural.
+- Preserve as constraints de integridade e unicidade.
+- Não exponha entidades JPA diretamente nos contratos HTTP.
+- Não permita que outros serviços acessem diretamente o schema `customs`.
 
-The association workflow is:
+## Segurança
 
-1. A client requests that a customs declaration be associated with a shipment.
-2. Shipment Service validates that the shipment exists.
-3. Shipment Service retrieves the declaration from Custom Services.
-4. Custom Services returns the locally registered declaration.
-5. Shipment Service persists the association in its own database.
+A aplicação funciona como OAuth2 Resource Server e valida JWTs.
 
-The internal lookup endpoint is:
+A configuração utiliza:
+
+- Sessões stateless.
+- Validação de JWT.
+- Authorities derivadas dos scopes.
+- Roles derivadas de `realm_access.roles`.
+- Autorização por `azp` e authorities específicas.
+
+### Regras de autorização
+
+O `ServiceAuthorization` utiliza os seguintes client IDs:
+
+| Client ID | Permissão |
+|---|---|
+| `logistics-cli` | Acesso aos endpoints protegidos para usuários |
+| `logistics-import-management-service` | Leitura de declarações locais, quando também possui `ROLE_CUSTOM_SERVICES_READ` |
+
+Os endpoints de negócio exigem o client `logistics-cli`, exceto `GET /api/customs-declarations/{id}`, que também permite o client `logistics-import-management-service` com a authority `ROLE_CUSTOM_SERVICES_READ`.
+
+O webhook não exige JWT, mas valida o segredo compartilhado.
+
+Os endpoints `/actuator/health` e seus subpaths são públicos. Os demais endpoints exigem autenticação, salvo regras específicas de método.
+
+## Tratamento de erros
+
+O `UpstreamExceptionHandler` centraliza o tratamento de exceções e utiliza `ProblemDetail` para respostas padronizadas.
+
+### Falhas locais
+
+| Condição | HTTP |
+|---|---|
+| Declaração não encontrada | `404 Not Found` |
+| Transição de status inválida | `409 Conflict` |
+| Requisição inválida | `400 Bad Request` |
+| Acesso negado | `403 Forbidden` |
+| Erro inesperado | `500 Internal Server Error` |
+
+### Falhas de comunicação com o Siscomex
+
+| Condição | HTTP |
+|---|---|
+| Timeout | `504 Gateway Timeout` |
+| Falha de conexão | `502 Bad Gateway` |
+| Erro externo `400` | `400 Bad Request` |
+| Erro externo `404` | `404 Not Found` |
+| Erro externo `409` | `409 Conflict` |
+| Erro externo `422` | `422 Unprocessable Entity` |
+| Erro externo `429` | `503 Service Unavailable` |
+| Outros erros HTTP externos | `502 Bad Gateway` |
+
+Os detalhes internos das exceções não são expostos diretamente aos consumidores.
+
+## Configuração
+
+A aplicação utiliza Spring Boot Configuration Properties.
+
+### Propriedades Siscomex
+
+Prefixo:
+
+```text
+siscomex
+```
+
+| Propriedade | Descrição |
+|---|---|
+| `siscomex.base-url` | URL base da API Siscomex |
+| `siscomex.client-id` | Identificador do cliente |
+| `siscomex.client-secret` | Segredo do cliente |
+| `siscomex.webhook.secret` | Segredo compartilhado do webhook |
+
+A URL base deve ser absoluta e utilizar HTTP ou HTTPS.
+
+### Variáveis de ambiente de exemplo
+
+O arquivo `env.example` contém:
+
+```dotenv
+SISCOMEX_CLIENT_ID=your-client-id
+SISCOMEX_CLIENT_SECRET=your-client-secret
+SISCOMEX_WEBHOOK_SECRET=replace-with-a-long-random-secret
+```
+
+Os valores reais devem ser fornecidos pelo ambiente de execução ou pela configuração centralizada.
+
+O serviço também possui configuração local em:
+
+```text
+src/main/resources/application.properties
+```
+
+Atualmente, esse arquivo define a conexão PostgreSQL local e a importação opcional do Config Server.
+
+Não versione credenciais, tokens ou segredos reais.
+
+## Execução local
+
+O projeto possui Maven Wrapper.
+
+Para executar os testes:
+
+```bash
+./mvnw test
+```
+
+Para gerar o artefato:
+
+```bash
+./mvnw clean package
+```
+
+Para executar a aplicação:
+
+```bash
+./mvnw spring-boot:run
+```
+
+A configuração local de banco de dados está definida em `src/main/resources/application.properties`:
+
+```properties
+spring.datasource.url=jdbc:postgresql://localhost:5432/logistics
+spring.datasource.username=logistics
+spring.datasource.password=logistics
+```
+
+O PostgreSQL deve estar disponível antes de iniciar a aplicação.
+
+O arquivo de propriedades do serviço não define `server.port`. Na ausência de uma configuração externa, o Spring Boot utiliza a porta padrão `8080`. O ambiente de execução pode sobrescrever esse valor.
+
+O Config Server é importado como opcional:
+
+```properties
+spring.config.import=optional:configserver:http://localhost:8888
+```
+
+## Health Check
+
+O Spring Boot Actuator está incluído no projeto.
+
+Endpoint de saúde:
 
 ```http
-GET /api/customs-declarations/{id}
+GET /actuator/health
 ```
 
-Custom Services remains the owner of customs declaration information, while Shipment Service owns the relationship between shipments and declarations.
+O endpoint de saúde é liberado pela configuração de segurança.
 
-After association, customs status-change events are published through Kafka. Shipment Service consumes those events and records the corresponding changes in shipment tracking history.
+## Testes
 
-## Database
-
-Custom Services uses PostgreSQL and Flyway for schema management.
-
-The service owns the `customs` schema and its associated database objects.
-
-Important persistence responsibilities include:
-
-| Data | Purpose |
-|---|---|
-| Customs declarations | Locally registered customs declarations |
-| Webhook notifications | Received Siscomex notification payloads and processing state |
-| Outbox events | Pending and published asynchronous events |
-
-Database changes must be implemented through versioned Flyway migrations.
-
-Guidelines:
-
-- Avoid modifying an already-applied migration.
-- Create a new migration for schema changes.
-- Keep database ownership within the service.
-- Use database constraints to enforce data integrity.
-- Avoid exposing persistence entities through REST APIs.
-
-## Configuration
-
-Application configuration is managed through Spring Cloud Config.
-
-The central configuration file is:
+Os testes estão localizados em:
 
 ```text
-config-repo/siscomex-integration-service.properties
+src/test/java/
 ```
 
-Important configuration values include:
+A suíte utiliza JUnit e os módulos de teste do Spring Boot. Testcontainers é utilizado nos testes de integração que precisam de PostgreSQL.
 
-| Property | Environment variable / default |
-|---|---|
-| HTTP port | `8082` |
-| Database URL | `DATABASE_URL` |
-| Database username | `DATABASE_USERNAME` |
-| Database password | `DATABASE_PASSWORD` |
-| Kafka bootstrap servers | `KAFKA_BOOTSTRAP_SERVERS` |
-| Siscomex base URL | `SISCOMEX_BASE_URL` |
-| Siscomex client ID | `SISCOMEX_CLIENT_ID` |
-| Siscomex client secret | `SISCOMEX_CLIENT_SECRET` |
-| Siscomex webhook secret | `SISCOMEX_WEBHOOK_SECRET` |
-| Kafka username | `KAFKA_USERNAME` |
-| Kafka password | `KAFKA_PASSWORD` |
+As áreas cobertas pelos testes existentes incluem:
 
-The local Siscomex base URL defaults to the validation environment.
+- Regras do domínio de declarações.
+- Registro, consulta e criação de rascunhos DUIMP.
+- Consulta de DUIMP.
+- Autenticação e renovação de tokens Siscomex.
+- Clientes DUIMP e CATP.
+- Mapeamento de situações Siscomex.
+- Binding das propriedades de integração.
+- Autorização de serviços.
+- Segurança dos controllers.
+- Tratamento de exceções externas.
+- Concorrência e bloqueio de notificações de webhook.
 
-Sensitive configuration must be supplied through environment variables or an appropriate secrets-management mechanism.
-
-Never commit:
-
-- Siscomex credentials.
-- Private keys or certificates.
-- Authentication tokens.
-- Webhook secrets.
-- Kafka credentials.
-- Production database credentials.
-
-## Running Locally
-
-The recommended development environment is the logistics platform's Docker Compose configuration.
-
-From the repository root:
+Execute:
 
 ```bash
-docker compose up -d --build siscomex-integration-service
+./mvnw test
 ```
 
-Check the service:
-
-```bash
-docker compose ps siscomex-integration-service
-```
-
-Inspect application logs:
-
-```bash
-docker compose logs -f siscomex-integration-service
-```
-
-The service is exposed locally on:
+## Estrutura do projeto
 
 ```text
-http://localhost:8082
+src/
+├── main/
+│   ├── java/
+│   │   └── dev/abacaxi/siscomexintegration/
+│   │       ├── application/
+│   │       │   ├── configuration/
+│   │       │   ├── exception/
+│   │       │   ├── model/
+│   │       │   ├── port/
+│   │       │   │   ├── in/
+│   │       │   │   └── out/
+│   │       │   └── service/
+│   │       ├── domain/
+│   │       │   ├── exception/
+│   │       │   └── model/
+│   │       ├── infrastructure/
+│   │       │   ├── persistence/
+│   │       │   │   ├── adapter/
+│   │       │   │   ├── entity/
+│   │       │   │   └── repository/
+│   │       │   ├── security/
+│   │       │   └── siscomex/
+│   │       │       ├── authentication/
+│   │       │       ├── catp/
+│   │       │       ├── client/
+│   │       │       ├── configuration/
+│   │       │       └── duimp/
+│   │       └── presentation/
+│   │           └── http/
+│   │               ├── controller/
+│   │               ├── dto/
+│   │               └── exception/
+│   └── resources/
+│       ├── db/
+│       │   └── migration/
+│       └── application.properties
+└── test/
+    ├── java/
+    └── resources/
 ```
 
-Other infrastructure dependencies, including PostgreSQL, Config Server, Eureka, Kafka and Keycloak, must also be available according to the root Compose configuration.
+## Limites e pontos de atenção
 
-### Building the service
+A documentação deve refletir as funcionalidades implementadas, não apenas as estruturas existentes no banco.
 
-From the repository root:
+Pontos identificados no código atual:
 
-```bash
-./mvnw -f siscomex-integration-service/pom.xml clean package
-```
+- Os tokens Siscomex são mantidos em memória e não compartilhados entre instâncias.
+- O processamento de webhook ocorre durante a requisição HTTP.
+- A deduplicação é baseada no hash do tipo de evento e do payload bruto.
+- Os campos de replay existem no banco, mas não há fluxo de replay implementado.
+- A tabela `outbox_events` existe nas migrações, mas não há publisher ou consumer correspondente no serviço.
+- A data e a versão da notificação são extraídas, mas não participam da ordenação ou seleção da declaração atualizada.
+- A aplicação habilita scheduling, mas não há tarefa `@Scheduled` identificada na implementação atual.
 
-To compile without running tests:
+Esses pontos devem ser considerados ao evoluir o serviço e seu modelo operacional.
 
-```bash
-./mvnw -f siscomex-integration-service/pom.xml clean package -DskipTests
-```
+## Documentação externa
 
-## Testing
-
-Run the service test suite:
-
-```bash
-./mvnw -f siscomex-integration-service/pom.xml test
-```
-
-The current test coverage includes:
-
-- Customs declaration application behaviour.
-- Siscomex notification processing.
-- Already-processed notification handling.
-- Notification failure recording.
-- Dead-letter message handling.
-- Notification replay eligibility.
-- Outbox batch claiming.
-- Outbox claim ownership.
-- Kafka publication success and failure handling.
-- Claim release and recovery behaviour.
-- PostgreSQL-specific outbox claiming using Testcontainers.
-
-The PostgreSQL integration tests exercise the actual claim SQL, including concurrent workers and expired-lease recovery.
-
-## Current Implementation Scope
-
-Implemented:
-
-- [x] Customs declaration registration.
-- [x] Local customs declaration retrieval.
-- [x] DUIMP consultation integration boundary.
-- [x] DUIMP model and diagnostic operations.
-- [x] Siscomex webhook endpoint.
-- [x] Webhook secret validation.
-- [x] Notification persistence and duplicate protection.
-- [x] Asynchronous notification processing.
-- [x] Notification status tracking.
-- [x] Dead-letter failure recording.
-- [x] Controlled notification replay service.
-- [x] Transactional outbox.
-- [x] Concurrent outbox claiming and lease recovery.
-- [x] Kafka event publishing.
-- [x] Shipment Service event integration.
-- [x] Unit and PostgreSQL integration tests.
-
-Remaining work includes:
-
-- [ ] Complete Siscomex credential lifecycle management.
-- [ ] Complete authentication and token lifecycle management.
-- [ ] Validate webhook authentication requirements against the official integration specification.
-- [ ] Expand external API validation-environment verification.
-- [ ] Formalise event versioning and payload contracts.
-- [ ] Expand operational metrics and observability.
-- [ ] Verify additional failure and recovery scenarios.
-
-## Related Documentation
-
-- [Logistics Platform](../README.md)
-- [Shipment Service](../import-management-service/README.md)
-- [API Gateway](../api-gateway/README.md)
-- [Integration Roadmap](../docs/roadmap/integrations.md)
-- [Siscomex Portal Único](https://portalunico.siscomex.gov.br/)
-- [Siscomex Validation Environment](https://val.portalunico.siscomex.gov.br/portal/)
-- [Siscomex API Documentation](https://docs.portalunico.siscomex.gov.br/)
-
+- [Portal Único Siscomex](https://portalunico.siscomex.gov.br/)
+- [Ambiente de validação Siscomex](https://val.portalunico.siscomex.gov.br/portal/)
+- [Documentação das APIs Siscomex](https://docs.portalunico.siscomex.gov.br/)

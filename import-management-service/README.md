@@ -1,28 +1,23 @@
+# Import Management Service
 
+O Import Management Service é responsável pelo gerenciamento de remessas (*shipments*), incluindo cadastro, consulta, regras de ciclo de vida, histórico de rastreamento e associação com declarações aduaneiras.
 
-# Shipment Service
+É um microsserviço Spring Boot organizado em torno de um modelo de domínio que controla as transições válidas de estado das remessas e mantém o histórico de rastreamento.
 
-Shipment Service manages shipment registration, shipment information, delivery lifecycle rules, tracking history and customs declaration associations within the Logistics Platform.
+## Responsabilidades
 
-It is a Spring Boot microservice built around a domain model that controls valid shipment state transitions and preserves tracking events. It also consumes customs declaration status-change events published by Custom Services through Apache Kafka.
+- Registrar remessas aceitas por transportadoras.
+- Consultar remessas pelo código de rastreamento.
+- Manter informações da remessa, endereços do remetente e destinatário e dados dos pacotes.
+- Aplicar as regras de transição do ciclo de vida de uma remessa.
+- Manter um histórico de eventos de rastreamento.
+- Associar declarações aduaneiras às remessas.
+- Consultar declarações aduaneiras por meio do Siscomex Integration Service.
+- Persistir remessas e informações de rastreamento no PostgreSQL.
 
-## Responsibilities
+## Arquitetura
 
-- Register shipments accepted by a carrier.
-- Retrieve shipments by tracking number.
-- Maintain shipment details, sender and recipient addresses, and package information.
-- Enforce valid shipment lifecycle transitions in the domain model.
-- Maintain an append-only tracking-event history.
-- Associate customs declarations with shipments.
-- Retrieve associated customs declaration information.
-- Consume customs declaration status-change events from Kafka.
-- Record customs status changes in shipment tracking history.
-- Prevent duplicate customs tracking events.
-- Persist shipment data and tracking information in PostgreSQL.
-
-## Architecture
-
-The service separates HTTP delivery, application use cases, domain behaviour, and persistence infrastructure.
+O serviço separa a camada HTTP, os casos de uso da aplicação, o comportamento do domínio e a infraestrutura de persistência.
 
 ```text
 import-management-service/
@@ -30,14 +25,12 @@ import-management-service/
     ├── main/
     │   ├── java/dev/abacaxi/importmanagement/
     │   │   ├── application/
-    │   │   │   ├── event/
     │   │   │   ├── port/
     │   │   │   └── service/
     │   │   ├── domain/
     │   │   │   ├── exception/
     │   │   │   └── model/
     │   │   ├── infrastructure/
-    │   │   │   ├── messaging/
     │   │   │   └── persistence/
     │   │   │       ├── adapter/
     │   │   │       ├── entity/
@@ -51,71 +44,73 @@ import-management-service/
     └── test/
 ```
 
-### Architectural boundaries
+### Limites arquiteturais
 
-| Layer | Responsibility |
+| Camada | Responsabilidade |
 |---|---|
-| Presentation | HTTP controllers, request validation, response DTOs |
-| Application | Shipment use cases, customs association, event processing and repository ports |
-| Domain | Shipment aggregate, package details, addresses, status transitions and tracking events |
-| Infrastructure | Persistence adapters, JPA entities, database mapping and Kafka consumers |
+| Presentation | Controllers HTTP, validação de requisições e DTOs de resposta |
+| Application | Casos de uso, associação de declarações e portas de integração e persistência |
+| Domain | Aggregate de remessa, dados dos pacotes, endereços, transições de estado e eventos de rastreamento |
+| Infrastructure | Adaptadores de persistência, entidades JPA e mapeamento do banco de dados |
 
-The application layer depends on repository and integration ports. Infrastructure adapters implement those ports.
+A camada de aplicação depende de portas para persistência e integração. Os adaptadores de infraestrutura implementam essas portas.
 
-The domain model does not depend on Spring MVC, Kafka or JPA.
+O modelo de domínio não depende de Spring MVC, Spring Data JPA ou detalhes de infraestrutura.
 
-### External integrations
+### Integrações externas
 
-| Integration | Responsibility |
+| Integração | Responsabilidade |
 |---|---|
-| Custom Services | Customs declaration lookup and association |
-| Apache Kafka | Asynchronous customs status-change events |
-| PostgreSQL | Shipment and tracking persistence |
-| Eureka | Service discovery |
-| Spring Cloud Config | Centralised configuration |
-| API Gateway | External HTTP entry point |
+| Siscomex Integration Service | Consulta de declarações aduaneiras |
+| PostgreSQL | Persistência de remessas e histórico de rastreamento |
+| Eureka | Registro e descoberta de serviços |
+| Spring Cloud Config | Configuração centralizada |
+| API Gateway | Ponto de entrada HTTP externo |
+| Keycloak | Emissão e validação de tokens de autenticação |
 
-## Technology Stack
+A comunicação com o Siscomex Integration Service ocorre por HTTP. O serviço de importação mantém os dados de sua própria remessa e armazena os metadados necessários para associá-la a uma declaração aduaneira.
 
-| Technology | Purpose |
+## Stack tecnológica
+
+| Tecnologia | Finalidade |
 |---|---|
-| Java 25 | Runtime and language |
-| Spring Boot 4.2.0 | Application framework |
-| Spring Cloud 2026.0.0 | Service discovery and externalised configuration |
-| Spring Web | REST API |
-| Spring Security | API and service authentication |
-| Spring OAuth2 Client | Service-to-service authentication |
-| Spring Kafka | Event consumption |
-| Spring Data JPA | Persistence |
-| PostgreSQL 18 | Relational database |
-| Flyway | Database schema migrations |
-| Jakarta Validation | HTTP request validation |
-| Spring Actuator | Health and application information |
-| Maven | Build and dependency management |
-| Docker Compose | Local infrastructure |
+| Java 25 | Runtime e linguagem |
+| Spring Boot 4.2.0 | Framework da aplicação |
+| Spring Cloud 2026.0.0 | Descoberta de serviços e configuração externa |
+| Spring Web MVC | API REST |
+| Spring Security | Autenticação e autorização da API |
+| Spring OAuth2 Client | Autenticação entre serviços |
+| Spring OAuth2 Resource Server | Validação de tokens JWT |
+| Spring Data JPA | Persistência |
+| PostgreSQL 18 | Banco de dados relacional |
+| Flyway | Migrações do schema |
+| Jakarta Validation | Validação de requisições HTTP |
+| Spring Actuator | Saúde e informações da aplicação |
+| Maven | Build e gerenciamento de dependências |
+| Docker Compose | Infraestrutura local |
 
 ## API
 
-Base URL:
+URL base local:
 
 ```text
 http://localhost:8081
 ```
 
-All shipment endpoints are exposed under:
+Os endpoints de remessas são disponibilizados sob:
 
 ```text
 /api/shipments
 ```
 
-### Register a shipment
+### Registrar uma remessa
 
 ```http
 POST /api/shipments
 Content-Type: application/json
 ```
 
-Example request:
+Exemplo de requisição:
 
 ```json
 {
@@ -155,66 +150,72 @@ Example request:
 }
 ```
 
-A successful registration returns `201 Created`.
+Uma criação bem-sucedida retorna `201 Created`.
 
-The `carrierId` must reference an existing carrier in the database.
+O campo `carrierId` deve referenciar uma transportadora existente no banco de dados.
 
-The application validates the request, constructs the domain objects, creates the initial shipment state and persists the aggregate.
+O fluxo de registro:
 
-A newly accepted shipment starts with:
+1. Valida a requisição.
+2. Constrói os objetos do domínio.
+3. Cria a remessa no estado inicial.
+4. Registra o evento inicial de rastreamento.
+5. Persiste o aggregate.
+
+Uma remessa recém-registrada inicia com o estado:
 
 ```text
 status: ACCEPTED
 ```
 
-The domain also creates an initial tracking event describing carrier acceptance.
+O domínio também cria um evento inicial de rastreamento descrevendo a aceitação pela transportadora.
 
-### Retrieve a shipment
+### Consultar uma remessa
 
 ```http
 GET /api/shipments/{trackingNumber}
 ```
 
-Example:
+Exemplo:
 
 ```http
 GET /api/shipments/TRK-2026-000001
 ```
 
-Returns the shipment response containing:
+A resposta contém:
 
-- Shipment ID
-- Tracking number
-- Carrier ID and carrier reference
-- Current shipment status
-- Origin and destination country codes
-- Acceptance timestamp
-- Estimated delivery timestamp
-- Actual delivery timestamp, when available
-- Package details
-- Sender and recipient addresses
-- Tracking-event history
-- Associated customs declarations
+- ID da remessa.
+- Código de rastreamento.
+- ID da transportadora e referência externa.
+- Estado atual da remessa.
+- Códigos dos países de origem e destino.
+- Data e hora de aceitação.
+- Previsão de entrega.
+- Data e hora efetiva de entrega, quando disponível.
+- Dados do pacote.
+- Endereços do remetente e destinatário.
+- Histórico de rastreamento.
+- Declarações aduaneiras associadas.
 
-Returns `404 Not Found` when the tracking number does not exist.
+Retorna `404 Not Found` quando o código de rastreamento não existe.
 
-### Associate a customs declaration
+### Associar uma declaração aduaneira
 
 ```http
 POST /api/shipments/{trackingNumber}/customs-declarations
 Content-Type: application/json
 ```
 
-Associates an existing customs declaration with a shipment.
+Associa uma declaração aduaneira existente a uma remessa.
 
-Example:
+Exemplo:
 
 ```http
 POST /api/shipments/TRK-2026-000001/customs-declarations
 Content-Type: application/json
 ```
 
-Request:
+Corpo da requisição:
 
 ```json
 {
@@ -222,18 +223,18 @@ Request:
 }
 ```
 
-The `declarationId` must reference a declaration registered in Custom Services.
+O `declarationId` deve corresponder a uma declaração registrada no Siscomex Integration Service.
 
-The association workflow is:
+Fluxo de associação:
 
-1. Shipment Service finds the shipment by tracking number.
-2. It retrieves the customs declaration through the Custom Services integration.
-3. It persists the association in its own database.
-4. It returns the created association.
+1. O serviço localiza a remessa pelo código de rastreamento.
+2. Consulta a declaração aduaneira por meio da integração com o Siscomex Integration Service.
+3. Persiste a associação no banco de dados de sua própria responsabilidade.
+4. Retorna a associação criada.
 
-A successful association returns `201 Created`.
+Uma associação bem-sucedida retorna `201 Created`.
 
-Example response:
+Exemplo de resposta:
 
 ```json
 {
@@ -246,19 +247,19 @@ Example response:
 }
 ```
 
-The identifiers and timestamps are illustrative.
+Os identificadores e timestamps do exemplo são ilustrativos.
 
-### Retrieve associated customs declarations
+### Consultar declarações associadas
 
-Customs associations are included in the shipment retrieval response.
+As associações são incluídas na resposta de consulta da remessa.
 
 ```http
 GET /api/shipments/{trackingNumber}
 ```
 
-The `customsDeclarations` property contains the declarations associated with that shipment.
+A propriedade `customsDeclarations` contém as declarações associadas à remessa.
 
-Example response fragment:
+Exemplo de fragmento da resposta:
 
 ```json
 {
@@ -276,13 +277,13 @@ Example response fragment:
 }
 ```
 
-There is no separate customs-association retrieval endpoint in the current controller.
+Atualmente, o controller não disponibiliza um endpoint separado para consultar associações aduaneiras.
 
-## Shipment Domain
+## Domínio de remessas
 
-### Shipment lifecycle
+### Ciclo de vida
 
-The domain model enforces permitted transitions through `Shipment.transitionTo()`.
+O modelo de domínio controla as transições permitidas por meio de `Shipment.transitionTo()`.
 
 ```text
 ACCEPTED
@@ -306,9 +307,9 @@ EXCEPTION                                +--> OUT_FOR_DELIVERY
    +--> RETURN_TO_SENDER
 ```
 
-The transition rules are defined in the domain model:
+As regras de transição são definidas no modelo de domínio:
 
-| Current status | Allowed next status |
+| Estado atual | Próximos estados permitidos |
 |---|---|
 | ACCEPTED | IN_TRANSIT |
 | IN_TRANSIT | CUSTOMS_CLEARANCE, OUT_FOR_DELIVERY, EXCEPTION |
@@ -316,244 +317,135 @@ The transition rules are defined in the domain model:
 | OUT_FOR_DELIVERY | DELIVERED, DELIVERY_FAILED |
 | DELIVERY_FAILED | OUT_FOR_DELIVERY, RETURN_TO_SENDER |
 | EXCEPTION | IN_TRANSIT, RETURN_TO_SENDER |
-| DELIVERED | None |
-| RETURN_TO_SENDER | None |
+| DELIVERED | Nenhum |
+| RETURN_TO_SENDER | Nenhum |
 
-Invalid transitions raise `InvalidShipmentTransitionException`.
+Transições inválidas lançam `InvalidShipmentTransitionException`.
 
-These lifecycle operations are implemented in the domain model. A dedicated HTTP endpoint for changing shipment status is not currently exposed.
+Essas operações estão implementadas no modelo de domínio. Atualmente, não existe um endpoint HTTP dedicado para atualizar o estado da remessa.
 
-### Tracking events
+### Eventos de rastreamento
 
-A shipment maintains a collection of tracking events.
+Uma remessa mantém uma coleção de eventos de rastreamento.
 
-Each event records:
+Cada evento registra:
 
-- Event identifier
-- Event type
-- Description
-- Optional location
-- Optional country code
-- Event source
-- Optional external event identifier
-- Time the event occurred
-- Time the event was recorded
+- Identificador do evento.
+- Tipo do evento.
+- Descrição.
+- Localização opcional.
+- Código do país opcional.
+- Origem do evento.
+- Identificador externo opcional.
+- Data e hora em que o evento ocorreu.
+- Data e hora em que o evento foi registrado.
 
-Supported event sources include:
+As origens de evento suportadas incluem:
 
 - `CARRIER`
 - `INTERNAL`
 - `SYSTEM`
 - `CUSTOMS`
 
-The domain returns an immutable copy of its tracking-event collection, preventing callers from directly modifying its history.
+O domínio retorna uma cópia imutável da coleção de eventos, impedindo que consumidores modifiquem diretamente o histórico.
 
-Tracking events are included in the shipment retrieval response.
+Os eventos de rastreamento são incluídos na resposta de consulta da remessa.
 
-There is no separate tracking-event management endpoint in the current controller.
+Atualmente, o controller não disponibiliza um endpoint separado para gerenciamento ou consulta de eventos de rastreamento.
 
-## Customs Declaration Integration
+## Integração com declarações aduaneiras
 
-Shipment Service does not own customs declaration records. Custom Services remains responsible for declaration data and its integration with Siscomex.
+O Import Management Service não é responsável pelos registros das declarações aduaneiras. Essa responsabilidade pertence ao Siscomex Integration Service.
 
-Shipment Service stores only the association metadata needed to connect a shipment to a customs declaration.
+O serviço de importação armazena somente os metadados necessários para associar uma remessa a uma declaração.
 
-### Association model
+### Modelo de associação
 
-The `shipment_customs_declarations` table stores:
+A tabela `shipment_customs_declarations` armazena:
 
-- Association identifier
-- Shipment identifier
-- Customs declaration identifier
-- Declaration type
-- Declaration number
-- Creation timestamp
+- Identificador da associação.
+- Identificador da remessa.
+- Identificador da declaração aduaneira.
+- Tipo da declaração.
+- Número da declaração.
+- Timestamp de criação.
 
-There is deliberately no cross-service foreign key to the Custom Services database.
+Não existe uma chave estrangeira entre os bancos de dados dos serviços.
 
-Each microservice owns its own data and database constraints.
+Cada microsserviço mantém a propriedade de seus próprios dados e das respectivas restrições de integridade.
 
-### Customs status-change events
+### Comunicação entre serviços
 
-Custom Services publishes customs declaration status-change events through Kafka.
+A consulta de declarações ocorre por HTTP, por meio do Siscomex Integration Service.
 
-Shipment Service consumes events from:
+O fluxo de associação não depende de broker ou de processamento assíncrono. A aplicação consulta a declaração durante a execução do caso de uso e persiste a associação após obter os dados necessários.
 
-```text
-customs.declaration.status-changed
-```
+## Banco de dados
 
-The consumer group is:
+O serviço utiliza PostgreSQL e mantém a propriedade de seu schema de persistência.
 
-```text
-import-management-service
-```
-
-The event contains:
-
-| Field | Purpose |
-|---|---|
-| `eventId` | Unique event identifier |
-| `declarationId` | Customs declaration identifier |
-| `declarationNumber` | Declaration number |
-| `declarationType` | Declaration type |
-| `previousStatus` | Previous customs status |
-| `currentStatus` | New customs status |
-| `siscomexStatus` | Original Siscomex status |
-| `siscomexVersion` | Siscomex declaration version |
-| `occurredAt` | Original event occurrence timestamp |
-| `receivedAt` | Timestamp when the event was received |
-
-### Event processing workflow
-
-```text
-             Custom Services
-                    |
-                    v
-                  Kafka
-                    |
-                    v
-       customs.declaration.status-changed
-                    |
-                    v
-         CustomsDeclarationEventListener
-                    |
-                    v
- ProcessCustomsDeclarationStatusChangedService
-                    |
-                    v
-       Find declaration associations
-                    |
-                    v
-           Find associated shipments
-                    |
-                    v
-          Check external event ID
-                    |
-             +------+------+
-             |             |
-             v             v
-          Duplicate     New event
-             |             |
-             v             v
-           Ignore      Record tracking event
-                           |
-                           v
-                     Persist shipment
-```
-
-For each association matching the declaration identifier, the application:
-
-1. Retrieves the associated shipment.
-2. Builds a tracking-event description from the customs status transition.
-3. Uses the event identifier as the external event identifier.
-4. Checks whether that customs event has already been recorded.
-5. Persists the shipment only when a new event is added.
-
-Customs events are recorded with the `CUSTOMS` source and `CUSTOMS_CLEARANCE` event type.
-
-The customs event creates a tracking-history entry. It does not independently invoke the shipment lifecycle transition operation or change the shipment's current status.
-
-### Duplicate event handling
-
-The shipment domain method:
-
-```java
-recordCustomsDeclarationStatusChange(
-    String description,
-    String externalEventId,
-    Instant occurredAt
-)
-```
-
-checks existing tracking events for a matching external event identifier from the `CUSTOMS` source.
-
-Its return value indicates whether a new tracking event was recorded:
-
-| Return value | Meaning |
-|---|---|
-| `true` | New customs tracking event recorded |
-| `false` | Matching event already exists |
-
-This provides domain-level duplicate detection when the same event is processed again.
-
-The implementation is designed for at-least-once message delivery. It should not be interpreted as an exactly-once processing guarantee.
-
-### Event timestamp handling
-
-The consumer uses the original event occurrence timestamp when it can parse it as an ISO-8601 instant or an ISO-8601 timestamp with an explicit offset.
-
-If the timestamp is missing or cannot be parsed, it falls back to the event's `receivedAt` timestamp.
-
-## Database
-
-The service uses PostgreSQL and owns its shipment persistence schema.
-
-Flyway manages schema changes under:
+O Flyway gerencia as alterações do banco de dados em:
 
 ```text
 src/main/resources/db/migration/
 ```
 
-### Current migrations
+### Migrações atuais
 
-| Migration | Description |
+| Migração | Descrição |
 |---|---|
-| V1 | Creates carriers, shipments, shipment addresses and tracking events |
-| V2 | Adds shipment-to-customs-declaration associations and the CUSTOMS tracking-event source |
-| V3 | Changes country-code columns to VARCHAR |
+| V1 | Cria transportadoras, remessas, endereços e eventos de rastreamento |
+| V2 | Adiciona associações entre remessas e declarações aduaneiras e a origem `CUSTOMS` para eventos de rastreamento |
+| V3 | Altera colunas de códigos de país para `VARCHAR` |
 
-### Main tables
+### Principais tabelas
 
-| Table | Purpose |
+| Tabela | Finalidade |
 |---|---|
-| `carriers` | Carrier records referenced by shipments |
-| `shipments` | Shipment details and current lifecycle state |
-| `shipment_addresses` | Sender and recipient addresses |
-| `tracking_events` | Shipment tracking history |
-| `shipment_customs_declarations` | Association between shipments and customs declarations |
+| `carriers` | Registros de transportadoras referenciados pelas remessas |
+| `shipments` | Dados da remessa e estado atual do ciclo de vida |
+| `shipment_addresses` | Endereços do remetente e destinatário |
+| `tracking_events` | Histórico de rastreamento |
+| `shipment_customs_declarations` | Associações entre remessas e declarações aduaneiras |
 
-### Persistence considerations
+### Considerações sobre persistência
 
-- Shipment identifiers use UUIDs.
-- Tracking numbers are unique.
-- Carrier references are unique per carrier when provided.
-- Shipment status values are constrained at database level.
-- Package dimensions and weight must be positive.
-- Sender and recipient roles are unique per shipment.
-- Tracking events are indexed by shipment and occurrence timestamp.
-- The shipment table includes a `version` column for optimistic-locking support in the persistence model.
+- Os identificadores de remessas utilizam UUID.
+- Os códigos de rastreamento são únicos.
+- As referências de transportadoras são únicas por transportadora quando informadas.
+- Os valores de estado da remessa possuem restrições no banco de dados.
+- Peso e dimensões dos pacotes devem ser positivos.
+- Os papéis de remetente e destinatário são únicos por remessa.
+- Os eventos de rastreamento são indexados por remessa e timestamp de ocorrência.
+- A tabela de remessas possui uma coluna `version` para suporte a optimistic locking na camada de persistência.
 
-Hibernate schema generation is configured with `ddl-auto=validate`. Flyway is responsible for applying schema changes.
+O Hibernate utiliza `ddl-auto=validate`. As alterações de schema são aplicadas pelo Flyway.
 
-## Configuration
+## Configuração
 
-The service uses Spring Cloud Config for externalised configuration.
+O serviço utiliza Spring Cloud Config para obter configurações externas.
 
-The committed configuration is located at:
+O arquivo centralizado está localizado em:
 
 ```text
 config-repo/import-management-service.properties
 ```
 
-Important properties:
+Principais configurações:
 
-| Property | Default / configuration |
+| Propriedade | Valor padrão ou configuração |
 |---|---|
 | `server.port` | `8081` |
-| Eureka service URL | `http://localhost:8761/eureka/` |
-| Database URL | `jdbc:postgresql://localhost:5432/logistics` |
-| Database username | `logistics` |
-| Database password | `logistics` |
-| Hibernate DDL mode | `validate` |
-| Flyway | Enabled |
-| Open Session in View | Disabled |
-| Customs Service URL | `http://localhost:8082` |
-| Kafka bootstrap servers | `localhost:29092` |
-| Kafka consumer group | `import-management-service` |
-| Customs event topic | `customs.declaration.status-changed` |
+| URL do Eureka | `http://localhost:8761/eureka/` |
+| URL do banco de dados | `jdbc:postgresql://localhost:5432/logistics` |
+| Usuário do banco | `logistics` |
+| Senha do banco | `logistics` |
+| Modo DDL do Hibernate | `validate` |
+| Flyway | Habilitado |
+| Open Session in View | Desabilitado |
+| URL do Siscomex Integration Service | `http://localhost:8082` |
 
-The database settings support environment-variable overrides:
+As configurações de banco de dados aceitam sobrescrita por variáveis de ambiente:
 
 ```text
 DATABASE_URL
@@ -561,72 +453,78 @@ DATABASE_USERNAME
 DATABASE_PASSWORD
 ```
 
-The Eureka URL can be overridden with:
+A URL do Eureka pode ser sobrescrita por:
 
 ```text
 EUREKA_URL
 ```
 
-Kafka authentication uses the configured SCRAM-SHA-512 mechanism and the following environment variables:
+A URL do Siscomex Integration Service pode ser configurada por:
 
 ```text
-KAFKA_USERNAME
-KAFKA_PASSWORD
+CUSTOM_SERVICES_BASE_URL
 ```
 
-Service-to-service OAuth2 client credentials are configured for Custom Services:
+O segredo do cliente OAuth2 utilizado na comunicação entre serviços é fornecido por:
 
 ```text
 IMPORT_MANAGEMENT_SERVICE_CLIENT_SECRET
 ```
 
-Sensitive configuration must be supplied through environment variables or an appropriate secrets-management mechanism.
+As configurações de autenticação JWT utilizam:
 
-Never commit production credentials, authentication tokens, private keys or database passwords.
+```text
+KEYCLOAK_ISSUER_URI
+KEYCLOAK_JWK_SET_URI
+```
 
-## Running Locally
+Valores sensíveis devem ser fornecidos pelo ambiente de execução ou por um mecanismo apropriado de gerenciamento de segredos.
 
-### Prerequisites
+Nunca versione credenciais de produção, tokens de autenticação, chaves privadas ou senhas de banco de dados.
 
-- Java 25
-- Docker and Docker Compose
-- Git
+## Executando localmente
 
-### Start dependencies and the service
+### Pré-requisitos
 
-Run from the repository root:
+- Java 25.
+- Docker e Docker Compose.
+- Git.
+
+### Iniciar dependências e serviço
+
+Execute a partir da raiz do repositório:
 
 ```bash
 docker compose up -d postgres discovery-server config-server import-management-service
 ```
 
-Check the running containers:
+Verifique os containers em execução:
 
 ```bash
 docker compose ps
 ```
 
-Inspect service logs:
+Consulte os logs:
 
 ```bash
 docker compose logs -f import-management-service
 ```
 
-The service is exposed locally on:
+O serviço estará disponível localmente em:
 
 ```text
 http://localhost:8081
 ```
 
-### Run with Maven
+### Executar com Maven
 
-Start the infrastructure first:
+Primeiro, inicie a infraestrutura:
 
 ```bash
 docker compose up -d postgres discovery-server config-server
 ```
 
-Then run the service:
+Em seguida, execute o serviço:
 
 ```bash
 cd import-management-service
@@ -640,7 +538,7 @@ cd import-management-service
 ./mvnw clean package
 ```
 
-Build without executing tests:
+Para compilar sem executar os testes:
 
 ```bash
 ./mvnw clean package -DskipTests
@@ -648,97 +546,88 @@ Build without executing tests:
 
 ## Health Check
 
-Spring Boot Actuator exposes health and application information.
+O Spring Boot Actuator disponibiliza informações de saúde e da aplicação.
+
+Endpoint:
 
 ```http
 GET /actuator/health
 ```
 
-Local URL:
+URL local:
 
 ```text
 http://localhost:8081/actuator/health
 ```
 
-The current configuration exposes the `health` and `info` actuator endpoints over HTTP.
+A configuração atual expõe os endpoints `health` e `info` do Actuator por HTTP.
 
-## Testing
+## Testes
 
-Run the service tests:
+Execute os testes do serviço:
 
 ```bash
 cd import-management-service
 ./mvnw test
 ```
 
-The test suite includes coverage for:
+A suíte de testes contempla:
 
-### Domain
+### Domínio
 
-- Shipment creation after carrier acceptance.
-- Initial tracking-event creation.
-- Valid shipment status transitions.
-- Rejection of invalid transitions.
-- Protection against direct tracking-history modification.
-- Customs tracking-event recording.
-- Duplicate customs event detection.
-- Handling of different external event identifiers.
+- Criação de remessas após aceitação pela transportadora.
+- Criação do evento inicial de rastreamento.
+- Transições válidas de estado.
+- Rejeição de transições inválidas.
+- Proteção contra modificação direta do histórico de rastreamento.
+- Registro de eventos de rastreamento aduaneiro.
+- Detecção de eventos aduaneiros duplicados.
 
-### Application
+### Aplicação
 
-- Customs declaration association.
-- Customs declaration status-change processing.
-- Repeated event processing.
-- Avoiding unnecessary shipment persistence for duplicate events.
+- Associação de declarações aduaneiras.
+- Consulta de declarações durante a associação.
+- Processamento de associações repetidas.
+- Evitar persistência desnecessária de remessas quando uma associação já existe, conforme as regras implementadas.
 
-### Messaging
+Os testes de idempotência devem ser interpretados dentro do escopo efetivamente coberto pela implementação. Eles não representam uma garantia geral contra todas as possíveis condições de concorrência no banco de dados.
 
-- Customs event payload deserialisation.
-- Kafka listener processing.
-- Event-to-shipment association lookup.
+## Escopo atual da implementação
 
-The current idempotency tests verify domain-level duplicate detection and repeated processing behaviour. They do not establish exactly-once delivery or database-level protection against every possible concurrent processing race.
+Implementado:
 
-## Current Implementation Scope
+- [x] Registro de remessas.
+- [x] Consulta de remessas pelo código de rastreamento.
+- [x] Aggregate de remessa e regras de ciclo de vida.
+- [x] Modelo de domínio para eventos de rastreamento.
+- [x] Persistência no PostgreSQL.
+- [x] Migrações de schema com Flyway.
+- [x] Integração com Eureka.
+- [x] Integração com Spring Cloud Config.
+- [x] Associação de declarações aduaneiras.
+- [x] Consulta de declarações pelo Siscomex Integration Service.
+- [x] Inclusão das associações na consulta de remessas.
+- [x] Testes unitários do domínio e da aplicação.
 
-Implemented:
+Ainda não implementado como fluxo HTTP dedicado:
 
-- [x] Shipment registration.
-- [x] Shipment retrieval by tracking number.
-- [x] Shipment aggregate and lifecycle rules.
-- [x] Tracking-event domain model.
-- [x] PostgreSQL persistence.
-- [x] Flyway schema migrations.
-- [x] Eureka client integration.
-- [x] Spring Cloud Config integration.
-- [x] Customs declaration association.
-- [x] Customs declaration lookup through Custom Services.
-- [x] Customs associations included in shipment retrieval.
-- [x] Kafka customs status-change consumer.
-- [x] Customs tracking-event creation.
-- [x] Domain-level duplicate customs event detection.
-- [x] Shipment Service unit tests.
+- [ ] Endpoint para atualização do estado da remessa.
+- [ ] Endpoint dedicado para consulta de eventos de rastreamento.
+- [ ] API de gerenciamento de transportadoras.
+- [ ] Integrações com provedores externos de rastreamento de transportadoras.
+- [ ] Publicação de eventos de remessa.
+- [ ] API pública para gerenciamento de associações aduaneiras além da criação e consulta pela remessa.
 
-Not yet implemented as dedicated HTTP workflows:
+## Serviços relacionados
 
-- [ ] Shipment status update endpoint.
-- [ ] Dedicated tracking-event query endpoint.
-- [ ] Carrier management API.
-- [ ] Carrier tracking-provider integrations.
-- [ ] Shipment event publishing.
-- [ ] Public API for customs association management beyond creation and shipment retrieval.
-
-## Related Services
-
-| Service | Responsibility |
+| Serviço | Responsabilidade |
 |---|---|
-| API Gateway | External API entry point |
-| Discovery Server | Service registration and discovery |
-| Config Server | Centralised service configuration |
-| Custom Services | Customs declarations and Siscomex integration |
-| Shipment Service | Shipment lifecycle and tracking domain |
+| API Gateway | Ponto de entrada da API externa |
+| Discovery Server | Registro e descoberta de serviços |
+| Config Server | Configuração centralizada |
+| Siscomex Integration Service | Declarações aduaneiras e integração com Siscomex |
+| Import Management Service | Ciclo de vida e rastreamento de remessas |
 
-## Repository
+## Repositório
 
 [Logistics Platform](https://github.com/ffakira/logistics-platform)
-
