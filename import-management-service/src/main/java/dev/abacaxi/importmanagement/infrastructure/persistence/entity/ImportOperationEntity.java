@@ -121,6 +121,66 @@ public class ImportOperationEntity {
         return entity;
     }
 
+    public ImportOperation toDomain() {
+        SpreadsheetImport spreadsheet = null;
+
+        if (spreadsheetUploadedAt != null) {
+            spreadsheet = new SpreadsheetImport(
+                    originalFilename,
+                    contentType,
+                    spreadsheetSizeBytes,
+                    spreadsheetSha256,
+                    spreadsheetStorageKey,
+                    spreadsheetUploadedAt
+            );
+        }
+
+        return ImportOperation.reconstitute(
+                id,
+                mode,
+                declarationNumber,
+                createdAt,
+                status,
+                spreadsheet,
+                totalItems,
+                validItems,
+                invalidItems,
+                registeredItems,
+                registrationFailedItems,
+                validationCompletedAt,
+                registrationStartedAt,
+                registrationCompletedAt,
+                failedAt,
+                failureReason
+        );
+    }
+
+    public void updateFrom(ImportOperation operation) {
+        ImportOperationEntity updated = from(operation);
+
+        this.declarationNumber = updated.declarationNumber;
+        this.status = updated.status;
+
+        this.originalFilename = updated.originalFilename;
+        this.contentType = updated.contentType;
+        this.spreadsheetSizeBytes = updated.spreadsheetSizeBytes;
+        this.spreadsheetSha256 = updated.spreadsheetSha256;
+        this.spreadsheetStorageKey = updated.spreadsheetStorageKey;
+        this.spreadsheetUploadedAt = updated.spreadsheetUploadedAt;
+
+        this.totalItems = updated.totalItems;
+        this.validItems = updated.validItems;
+        this.invalidItems = updated.invalidItems;
+        this.registeredItems = updated.registeredItems;
+        this.registrationFailedItems = updated.registrationFailedItems;
+
+        this.validationCompletedAt = updated.validationCompletedAt;
+        this.registrationStartedAt = updated.registrationStartedAt;
+        this.registrationCompletedAt = updated.registrationCompletedAt;
+        this.failedAt = updated.failedAt;
+        this.failureReason = updated.failureReason;
+    }
+
     public UUID getId() {
         return id;
     }

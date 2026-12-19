@@ -5,7 +5,7 @@ import dev.abacaxi.importmanagement.infrastructure.persistence.entity.DuimpDiagn
 import dev.abacaxi.importmanagement.infrastructure.persistence.entity.DuimpDiagnosticSnapshotEntity;
 import dev.abacaxi.importmanagement.infrastructure.persistence.repository.DuimpDiagnosticEntryRepository;
 import dev.abacaxi.importmanagement.infrastructure.persistence.repository.DuimpDiagnosticSnapshotRepository;
-import dev.abacaxi.importmanagement.infrastructure.persistence.repository.ImportOperationRepository;
+import dev.abacaxi.importmanagement.application.port.out.ImportOperationRepository;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

@@ -98,6 +98,54 @@ public final class ImportOperation {
     }
 
     /**
+     * Reconstitutes an operation from its persisted state.
+     * This must only be used by the persistence layer.
+     */
+    public static ImportOperation reconstitute(
+            UUID id,
+            ImportMode mode,
+            String declarationNumber,
+            Instant createdAt,
+            ImportOperationStatus status,
+            SpreadsheetImport spreadsheet,
+            int totalItems,
+            int validItems,
+            int invalidItems,
+            int registeredItems,
+            int registrationFailedItems,
+            Instant validationCompletedAt,
+            Instant registrationStartedAt,
+            Instant registrationCompletedAt,
+            Instant failedAt,
+            String failureReason
+    ) {
+        if (id == null || mode == null || createdAt == null || status == null) {
+            throw new IllegalArgumentException(
+                    "Persisted operation identity and state are required"
+            );
+        }
+
+        ImportOperation operation = new ImportOperation(
+                id, mode, declarationNumber, createdAt
+        );
+
+        operation.status = status;
+        operation.spreadsheet = spreadsheet;
+        operation.totalItems = totalItems;
+        operation.validItems = validItems;
+        operation.invalidItems = invalidItems;
+        operation.registeredItems = registeredItems;
+        operation.registrationFailedItems = registrationFailedItems;
+        operation.validationCompletedAt = validationCompletedAt;
+        operation.registrationStartedAt = registrationStartedAt;
+        operation.registrationCompletedAt = registrationCompletedAt;
+        operation.failedAt = failedAt;
+        operation.failureReason = failureReason;
+
+        return operation;
+    }
+
+    /**
      * Associates the original spreadsheet with this operation.
      *
      * @param spreadsheet uploaded spreadsheet metadata
