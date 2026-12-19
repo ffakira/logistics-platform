@@ -1,4 +1,4 @@
-package dev.abacaxi.importmanagement.presentation.http.dto;
+package dev.abacaxi.importmanagement.presentation.http.dto.request;
 
 import jakarta.validation.constraints.NotBlank;
 
