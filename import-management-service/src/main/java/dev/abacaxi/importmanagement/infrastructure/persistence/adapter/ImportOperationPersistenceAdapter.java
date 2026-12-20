@@ -1,5 +1,6 @@
 package dev.abacaxi.importmanagement.infrastructure.persistence.adapter;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -33,5 +34,12 @@ public class ImportOperationPersistenceAdapter
     public Optional<ImportOperation> findById(UUID id) {
         return repository.findById(id)
                 .map(ImportOperationEntity::toDomain);
+    }
+
+    @Override
+    public List<ImportOperation> findAllByDeclarationNumber(String declarationNumber) {
+        return repository.findAllByDeclarationNumber(declarationNumber).stream()
+            .map(ImportOperationEntity::toDomain)
+            .toList();
     }
 }

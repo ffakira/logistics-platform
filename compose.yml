@@ -132,6 +132,7 @@ services:
       DATABASE_PASSWORD: logistics
       CUSTOM_SERVICES_BASE_URL: http://siscomex-integration-service:8082
       IMPORT_MANAGEMENT_SERVICE_CLIENT_SECRET: ${IMPORT_MANAGEMENT_SERVICE_CLIENT_SECRET:?Set IMPORT_MANAGEMENT_SERVICE_CLIENT_SECRET in root .env}
+      CUSTOMS_EVENTS_GRPC_SHARED_SECRET: ${CUSTOMS_EVENTS_GRPC_SHARED_SECRET:?Set CUSTOMS_EVENTS_GRPC_SHARED_SECRET in root .env}
     depends_on:
       discovery-server:
         condition: service_healthy

@@ -1,5 +1,6 @@
 package dev.abacaxi.importmanagement.application.port.out;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -10,4 +11,6 @@ public interface ImportOperationRepository {
     ImportOperation save(ImportOperation operation);
 
     Optional<ImportOperation> findById(UUID id);
+
+    List<ImportOperation> findAllByDeclarationNumber(String declarationNumber);
 }
