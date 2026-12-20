@@ -1,8 +1,0 @@
---java_out=/mnt/data/projects/logistics-platform/integration-contracts/target/generated-sources/protobuf
---plugin=protoc-gen-0_06b7fd8593e9b366b32fa1afafc58f9b23b98434=/mnt/data/projects/logistics-platform/integration-contracts/target/protobuf-maven-plugin/generate/generate/artifacts/protoc-gen-grpc-java-797498303bcffbceee3446fb88230512eac63086.exe
---0_06b7fd8593e9b366b32fa1afafc58f9b23b98434_out=/mnt/data/projects/logistics-platform/integration-contracts/target/generated-sources/protobuf
---0_06b7fd8593e9b366b32fa1afafc58f9b23b98434_opt=@generated=omit
-/mnt/data/projects/logistics-platform/integration-contracts/src/main/proto/customs_events.proto
---proto_path=/mnt/data/projects/logistics-platform/integration-contracts/src/main/proto
---proto_path=/mnt/data/projects/logistics-platform/integration-contracts/target/protobuf-maven-plugin/generate/generate/archives/protobuf-java-4.36.2-8755287962ebe08ab7654f2fb302ece031dcc491
---proto_path=/mnt/data/projects/logistics-platform/integration-contracts/target/protobuf-maven-plugin/generate/generate/archives/proto-google-common-protos-2.64.1-3b7bb44e050ccd46bef84a59cc92399d8b23c218
